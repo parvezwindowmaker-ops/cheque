@@ -18,8 +18,11 @@ export const routes: Routes = [
       { path: 'register', title: 'Register · ChequeLeaf', loadComponent: placeholder, data: { title: 'Register' } },
       { path: 'print', title: 'Print cheques · ChequeLeaf', loadComponent: placeholder, data: { title: 'Print cheques' } },
       { path: 'upload', title: 'Upload a list · ChequeLeaf', loadComponent: placeholder, data: { title: 'Upload a list' } },
-      { path: 'layouts', title: 'Cheque layouts · ChequeLeaf', loadComponent: placeholder, data: { title: 'Cheque layouts' } },
-      { path: 'layouts/:id', title: 'Cheque layout · ChequeLeaf', loadComponent: placeholder, data: { title: 'Cheque layout' } },
+      { path: 'layouts', title: 'Cheque layouts · ChequeLeaf', loadComponent: () => import('./layouts/layout-list').then((m) => m.LayoutList) },
+      {
+        path: 'layouts/:id', title: 'Cheque layout · ChequeLeaf',
+        loadComponent: () => import('./layouts/layout-editor').then((m) => m.LayoutEditor),
+      },
       { path: 'reports', title: 'Reports · ChequeLeaf', loadComponent: placeholder, data: { title: 'Reports' } },
       { path: 'settings', title: 'Settings · ChequeLeaf', loadComponent: placeholder, data: { title: 'Settings' } },
       {
