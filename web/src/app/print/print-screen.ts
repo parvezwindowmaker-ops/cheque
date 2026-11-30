@@ -52,8 +52,10 @@ const WARNINGS: Record<PrintWarning, string> = {
                 (change)="toggle(c.id)" [attr.aria-label]="'Include ' + c.partyName + ' in a batch'" />
               <button type="button" class="entry" [attr.data-id]="c.id" [attr.aria-current]="c.id === selectedId() ? 'true' : null"
                 (click)="select(c.id)">
-                <span class="who">{{ c.partyName }}</span>
-                <span class="what mono">₹{{ figures(c.amountPaise) }}</span>
+                <span class="line">
+                  <span class="who">{{ c.partyName }}</span>
+                  <span class="what mono">₹{{ figures(c.amountPaise) }}</span>
+                </span>
                 <span class="meta muted">{{ showDate(c.date) }}@if (c.chequeNo) { · {{ c.chequeNo }} }
                   @if (c.status !== 'not_printed') { · {{ c.status === 'printed' ? 'Printed' : 'Cancelled' }} }
                 </span>
@@ -136,10 +138,11 @@ const WARNINGS: Record<PrintWarning, string> = {
     ul { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
     li { display: flex; align-items: center; gap: 6px; border-radius: var(--radius); padding-left: 6px; }
     li.current { background: var(--accent-soft); }
-    .entry { flex: 1; min-width: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 7px 6px; cursor: pointer;
-      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; }
-    .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .meta { grid-column: 1 / -1; font-size: 12px; }
+    .entry { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 7px 6px; cursor: pointer; }
+    .line { display: flex; gap: 8px; justify-content: space-between; width: 100%; }
+    .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .what { flex: none; }
+    .meta { display: block; font-size: 12px; }
     .preview { background: #fff; border: 1px solid var(--line); display: inline-block; max-width: 100%; overflow: auto; }
     .actions { margin-top: 14px; }
     .ask { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; border-color: var(--accent); background: var(--accent-soft); }
@@ -188,7 +191,7 @@ export class PrintScreen implements OnInit {
   });
   protected readonly pxPerMm = computed(() => {
     const l = this.layout();
-    return l ? Math.min(5, Math.round((820 / l.widthMm) * 100) / 100) : 4;
+    return l ? Math.min(5, Math.round((780 / l.widthMm) * 100) / 100) : 4;
   });
   protected readonly imageUrl = computed(() => {
     const l = this.layout();

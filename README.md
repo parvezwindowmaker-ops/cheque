@@ -1,0 +1,102 @@
+# ChequeLeaf
+
+ChequeLeaf prints payment details onto your own pre-printed bank cheques with an ordinary office printer, and keeps a register of every cheque you issue.
+
+- Set up each kind of cheque once: upload a picture of it and drag the fields (payee, date, amount in words, amount in figures, A/c Payee crossing) to where they belong.
+- Record cheques by typing them in, or by uploading an Excel or CSV list.
+- Pick a cheque, check the preview, and print. Only the details are printed, never the picture.
+- Print RTGS/NEFT beneficiary details on the back of a cheque.
+- See totals by party and by month.
+
+It runs on your own computer. Nothing is sent anywhere else.
+
+## What you need
+
+- Node.js 24 or newer
+- Chrome or Edge on a desktop or laptop
+
+## Start it
+
+```
+npm install
+npm start
+```
+
+`npm start` builds the app and then runs it. When it prints `ChequeLeaf is running at http://127.0.0.1:4300`, open that address in your browser. The first time, it asks you to create an account.
+
+To stop it, press Ctrl+C in the window where it is running.
+
+## First steps
+
+1. **Create your account**: business name, username and a password of at least 8 characters.
+2. **Cheque layouts → Add layout.** Upload a flat scan or photo of a cheque, crop it to the cheque's edges, and check the size (202 × 92 mm is the standard Indian cheque). Drag each box onto its place and save.
+3. **Test print on plain paper** from the layout screen, hold the page against a real cheque, and use the fine adjustment arrows until it lines up. The steps are in [docs/print-check.md](docs/print-check.md).
+4. **Register → New cheque**, or **Upload a list**.
+5. **Print cheques**: select an entry, look at the preview, print, and answer "Did it print correctly?".
+
+### Printing
+
+In the browser's print dialog, set **Scale to 100%** (or "Actual size") and **Margins to None**. Choose the paper size and the tray in the same dialog or in your printer's settings; ChequeLeaf does not control how the leaf is fed.
+
+### Uploading a list
+
+The file is an Excel workbook (`.xlsx`) or a CSV file, up to 5 MB and 5,000 rows. The first row holds the headings. Only **Name** and **Amount** are required. A sample file can be downloaded from the upload screen.
+
+| Column | Headings accepted |
+|---|---|
+| Party name | Name, Name of Party, Party, Payee |
+| Amount | Amount |
+| Cheque date | Date, Cheque Date (blank means today; typed dates are day/month/year) |
+| Cheque number | Cheque No, Cheque No., Cheque Number |
+| Cheque type | Cheque Type, Crossing ("A/c Payee" or "No") |
+| Purpose | Purpose, Purpose of Payment, Remarks |
+| RTGS/NEFT details | Beneficiary Name, A/c Type, Beneficiary A/c No., Mobile No., Bank Name, IFSC Code, Bill No. |
+
+You see every row, with any problems explained, before anything is added to the register.
+
+## Your data and backups
+
+Everything is kept in the `data` folder next to this file:
+
+- `data/chequeleaf.db`: accounts, layouts, the register and settings
+- `data/uploads/`: the cheque pictures
+
+**To back up, stop ChequeLeaf and copy the whole `data` folder.** To restore, put the copy back.
+
+## Settings for the person who installs it
+
+These are environment variables, set before `npm start`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CHEQUELEAF_PORT` | `4300` | The port the app listens on |
+| `CHEQUELEAF_HOST` | `127.0.0.1` | `127.0.0.1` keeps the app on this computer. `0.0.0.0` lets other computers on the office network open it |
+| `CHEQUELEAF_DATA` | `./data` | Where the database and pictures are kept |
+
+Opening the app to the network (`CHEQUELEAF_HOST=0.0.0.0`) sends logins and data over the network unencrypted. Do it only on a network you trust, and never expose it to the internet as it is.
+
+## Security, in short
+
+- Every screen needs a login. Passwords are stored only as salted scrypt hashes.
+- Five wrong passwords lock a username for one minute. A session ends after 12 idle hours.
+- Each account sees only its own layouts, cheques and pictures.
+- Uploaded pictures must really be JPEG or PNG (the content is checked, not the file name) and are limited to 10 MB.
+- Uploaded lists are read as data only; formulas and macros are never run, and the file is not kept.
+
+There is no "forgot password" yet. Keep the password somewhere safe.
+
+## For developers
+
+```
+npm run dev     # server on 4300 and the Angular dev server on 4200, both reloading on change
+npm test        # all tests: shared, server, web
+npm run build   # build everything
+```
+
+The code is one npm workspace:
+
+- `shared/`: amount in words, Indian number formatting, and the function that turns a cheque plus a layout into positioned print items. Used by both sides.
+- `server/`: Fastify API over one SQLite file (`node:sqlite`).
+- `web/`: Angular 22 app.
+
+The design and build plan are in `docs/superpowers/`.

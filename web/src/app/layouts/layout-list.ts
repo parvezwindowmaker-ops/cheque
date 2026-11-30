@@ -35,13 +35,13 @@ import { LayoutsApi } from './layouts-api';
                 </td>
                 <td class="mono">{{ l.widthMm }} × {{ l.heightMm }} mm</td>
                 <td>{{ l.hasFrontImage ? 'Uploaded' : 'Not uploaded' }}</td>
-                <td class="row row-end">
+                <td><div class="row row-end">
                   <a class="btn btn-small" [routerLink]="['/layouts', l.id]">Open</a>
                   @if (!l.isDefault) {
                     <button class="btn btn-small" type="button" (click)="makeDefault(l)">Make default</button>
                   }
                   <button class="btn btn-small btn-danger" type="button" (click)="remove(l)">Delete</button>
-                </td>
+                </div></td>
               </tr>
             }
           </tbody>

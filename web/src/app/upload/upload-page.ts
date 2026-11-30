@@ -79,12 +79,12 @@ const MAX_BYTES = 5 * 1024 * 1024;
                 <td>{{ when(u.createdAt) }}</td>
                 <td class="num mono">{{ u.rowCount }}</td>
                 <td class="num mono">{{ u.unprintedCount }}</td>
-                <td class="row row-end">
+                <td><div class="row row-end">
                   <a class="btn btn-small" [routerLink]="['/register']" [queryParams]="{ importId: u.id }">Show cheques</a>
                   @if (u.unprintedCount > 0) {
                     <button class="btn btn-small btn-danger" type="button" (click)="undo(u)">Remove unprinted cheques</button>
                   }
-                </td>
+                </div></td>
               </tr>
             }
           </tbody>

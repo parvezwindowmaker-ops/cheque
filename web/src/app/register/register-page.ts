@@ -77,7 +77,7 @@ const STATUS: Record<Cheque['status'], string> = { not_printed: 'Not printed', p
                 <td class="mono">{{ c.chequeNo }}</td>
                 <td>{{ c.purpose }}</td>
                 <td><span class="badge" [class.badge-ok]="c.status === 'printed'" [class.badge-off]="c.status === 'cancelled'">{{ statusText(c) }}</span></td>
-                <td class="row row-end nowrap">
+                <td><div class="row row-end nowrap">
                   <button class="btn btn-small btn-quiet" type="button" (click)="edit(c)">Edit</button>
                   @if (c.status !== 'cancelled') {
                     <a class="btn btn-small" [routerLink]="['/print']" [queryParams]="{ id: c.id }">Print</a>
@@ -86,7 +86,7 @@ const STATUS: Record<Cheque['status'], string> = { not_printed: 'Not printed', p
                   @if (c.printedAt === null) {
                     <button class="btn btn-small btn-quiet btn-danger" type="button" data-test="delete" (click)="remove(c)">Delete</button>
                   }
-                </td>
+                </div></td>
               </tr>
             }
           </tbody>
