@@ -1,0 +1,13 @@
+{
+  "name": "chequeleaf",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present"
+  }
+}
