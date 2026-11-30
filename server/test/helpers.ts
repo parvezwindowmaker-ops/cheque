@@ -49,3 +49,25 @@ export async function registerAndLogin(app: FastifyInstance, username = 'owner')
 export function authHeaders(session: Session): Record<string, string> {
   return { cookie: session.cookie, 'x-csrf-token': session.csrf };
 }
+
+/** Builds a multipart/form-data body holding one file, for `app.inject`. */
+export function fileUpload(fileName: string, contentType: string, content: Buffer): {
+  payload: Buffer;
+  headers: Record<string, string>;
+} {
+  const boundary = '----chequeleaftest';
+  const head = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${fileName}"\r\nContent-Type: ${contentType}\r\n\r\n`,
+  );
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  return {
+    payload: Buffer.concat([head, content, tail]),
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+  };
+}
+
+export const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+export const JPEG_TINY = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff, 0xd9]);

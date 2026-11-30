@@ -1,11 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite';
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerGuard } from './auth/guard.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { openDb } from './db.js';
 import { HttpError, fail } from './http.js';
+import { registerLayoutRoutes } from './layouts/routes.js';
+import { registerSettingsRoutes } from './settings/routes.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -13,6 +16,8 @@ declare module 'fastify' {
     /** Current time in milliseconds. Replaceable so tests can move the clock. */
     now: () => number;
     config: Config;
+    /** Each check throws an HttpError when a layout must not be deleted. Later modules add theirs. */
+    layoutDeleteChecks: ((layoutId: number, accountId: number) => void)[];
   }
 }
 
@@ -22,6 +27,7 @@ export async function buildApp(opts: { config: Config; now?: () => number }): Pr
   app.decorate('db', db);
   app.decorate('now', opts.now ?? Date.now);
   app.decorate('config', opts.config);
+  app.decorate('layoutDeleteChecks', []);
   app.addHook('onClose', async () => db.close());
 
   app.setErrorHandler((err: Error & { statusCode?: number; code?: string }, _request, reply) => {
@@ -40,8 +46,11 @@ export async function buildApp(opts: { config: Config; now?: () => number }): Pr
   app.setNotFoundHandler((_request, reply) => fail(reply, 404, 'not_found', 'Not found'));
 
   await app.register(cookie);
+  await app.register(multipart);
   registerGuard(app);
   registerAuthRoutes(app);
+  registerSettingsRoutes(app);
+  registerLayoutRoutes(app);
 
   return app;
 }

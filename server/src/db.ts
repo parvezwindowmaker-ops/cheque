@@ -26,6 +26,23 @@ export const migrations: string[] = [
      count INTEGER NOT NULL,
      last_failure INTEGER NOT NULL
    );`,
+  `CREATE TABLE layouts (
+     id INTEGER PRIMARY KEY,
+     account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     is_default INTEGER NOT NULL,
+     width_mm REAL NOT NULL,
+     height_mm REAL NOT NULL,
+     font TEXT NOT NULL,
+     offset_x_mm REAL NOT NULL,
+     offset_y_mm REAL NOT NULL,
+     front TEXT NOT NULL,
+     back TEXT NOT NULL,
+     front_image TEXT,
+     back_image TEXT,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX layouts_account ON layouts(account_id);`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {
