@@ -1,8 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, loginGuard } from './core/auth-guard';
 
-const placeholder = () => import('./shell/placeholder').then((m) => m.Placeholder);
-
 export const routes: Routes = [
   { path: 'setup', title: 'Create account · ChequeLeaf', loadComponent: () => import('./auth/setup').then((m) => m.Setup) },
   {
@@ -23,8 +21,8 @@ export const routes: Routes = [
         path: 'layouts/:id', title: 'Cheque layout · ChequeLeaf',
         loadComponent: () => import('./layouts/layout-editor').then((m) => m.LayoutEditor),
       },
-      { path: 'reports', title: 'Reports · ChequeLeaf', loadComponent: placeholder, data: { title: 'Reports' } },
-      { path: 'settings', title: 'Settings · ChequeLeaf', loadComponent: placeholder, data: { title: 'Settings' } },
+      { path: 'reports', title: 'Reports · ChequeLeaf', loadComponent: () => import('./reports/reports-page').then((m) => m.ReportsPage) },
+      { path: 'settings', title: 'Settings · ChequeLeaf', loadComponent: () => import('./settings/settings-page').then((m) => m.SettingsPage) },
       {
         path: 'change-password', title: 'Change password · ChequeLeaf',
         loadComponent: () => import('./auth/change-password').then((m) => m.ChangePassword),

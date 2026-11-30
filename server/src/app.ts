@@ -14,6 +14,7 @@ import { HttpError, fail } from './http.js';
 import { registerImportRoutes } from './imports/routes.js';
 import { registerLayoutRoutes } from './layouts/routes.js';
 import { registerPartyRoutes } from './parties/routes.js';
+import { registerReportRoutes } from './reports/routes.js';
 import { registerSettingsRoutes } from './settings/routes.js';
 
 declare module 'fastify' {
@@ -83,6 +84,7 @@ export async function buildApp(opts: { config: Config; now?: () => number }): Pr
   registerPartyRoutes(app);
   registerChequeRoutes(app);
   registerImportRoutes(app);
+  registerReportRoutes(app);
 
   return app;
 }
