@@ -71,3 +71,20 @@ export const PNG_1X1 = Buffer.from(
   'base64',
 );
 export const JPEG_TINY = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff, 0xd9]);
+
+/** A valid cheque as the web app would send it. */
+export function chequeBody(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    date: '2026-01-05',
+    partyName: 'HP Power Pvt Ltd.',
+    amountPaise: 105490800,
+    chequeNo: '',
+    crossing: 'ac_payee',
+    purpose: 'Against Bill No. 30',
+    isRtgs: false,
+    billNo: '',
+    beneficiary: { name: '', accountNo: '', accountType: '', bankName: '', ifsc: '', mobile: '' },
+    layoutId: null,
+    ...over,
+  };
+}

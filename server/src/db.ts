@@ -43,6 +43,35 @@ export const migrations: string[] = [
      created_at INTEGER NOT NULL
    );
    CREATE INDEX layouts_account ON layouts(account_id);`,
+  `CREATE TABLE parties (
+     id INTEGER PRIMARY KEY,
+     account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     name_key TEXT NOT NULL,
+     beneficiary TEXT NOT NULL,
+     UNIQUE (account_id, name_key)
+   );
+   CREATE TABLE cheques (
+     id INTEGER PRIMARY KEY,
+     account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     party_id INTEGER NOT NULL REFERENCES parties(id),
+     date TEXT NOT NULL,
+     party_name TEXT NOT NULL,
+     amount_paise INTEGER NOT NULL,
+     cheque_no TEXT NOT NULL,
+     crossing TEXT NOT NULL,
+     purpose TEXT NOT NULL,
+     is_rtgs INTEGER NOT NULL,
+     bill_no TEXT NOT NULL,
+     beneficiary TEXT NOT NULL,
+     layout_id INTEGER REFERENCES layouts(id),
+     status TEXT NOT NULL,
+     printed_at TEXT,
+     import_id INTEGER,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX cheques_account_date ON cheques(account_id, date);
+   CREATE INDEX cheques_account_no ON cheques(account_id, cheque_no);`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

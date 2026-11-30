@@ -7,10 +7,12 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerGuard } from './auth/guard.js';
 import { registerAuthRoutes } from './auth/routes.js';
+import { registerChequeRoutes } from './cheques/routes.js';
 import type { Config } from './config.js';
 import { openDb } from './db.js';
 import { HttpError, fail } from './http.js';
 import { registerLayoutRoutes } from './layouts/routes.js';
+import { registerPartyRoutes } from './parties/routes.js';
 import { registerSettingsRoutes } from './settings/routes.js';
 
 declare module 'fastify' {
@@ -77,6 +79,8 @@ export async function buildApp(opts: { config: Config; now?: () => number }): Pr
   registerAuthRoutes(app);
   registerSettingsRoutes(app);
   registerLayoutRoutes(app);
+  registerPartyRoutes(app);
+  registerChequeRoutes(app);
 
   return app;
 }
