@@ -11,6 +11,7 @@ import { registerChequeRoutes } from './cheques/routes.js';
 import type { Config } from './config.js';
 import { openDb } from './db.js';
 import { HttpError, fail } from './http.js';
+import { registerImportRoutes } from './imports/routes.js';
 import { registerLayoutRoutes } from './layouts/routes.js';
 import { registerPartyRoutes } from './parties/routes.js';
 import { registerSettingsRoutes } from './settings/routes.js';
@@ -81,6 +82,7 @@ export async function buildApp(opts: { config: Config; now?: () => number }): Pr
   registerLayoutRoutes(app);
   registerPartyRoutes(app);
   registerChequeRoutes(app);
+  registerImportRoutes(app);
 
   return app;
 }

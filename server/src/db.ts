@@ -72,6 +72,14 @@ export const migrations: string[] = [
    );
    CREATE INDEX cheques_account_date ON cheques(account_id, date);
    CREATE INDEX cheques_account_no ON cheques(account_id, cheque_no);`,
+  `CREATE TABLE imports (
+     id INTEGER PRIMARY KEY,
+     account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     file_name TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     row_count INTEGER NOT NULL
+   );
+   CREATE INDEX cheques_import ON cheques(import_id);`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

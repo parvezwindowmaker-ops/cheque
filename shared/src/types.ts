@@ -98,3 +98,38 @@ export interface PrintItem {
 
 export type PrintWarning = 'payee_overflow' | 'words_overflow' | 'figures_overflow';
 export type MeasureMm = (text: string, fontPt: number, bold: boolean) => number;
+
+/** Why a row of an uploaded list cannot be added to the register. */
+export type ImportError =
+  | 'missing_name'
+  | 'bad_amount'
+  | 'bad_date'
+  | 'bad_cheque_no'
+  | 'bad_crossing'
+  | 'bad_account_type'
+  | 'too_long';
+
+export interface ImportRow {
+  /** The row's number in the uploaded file; the headings are row 1. */
+  rowNumber: number;
+  /** What the file said, for showing back to the user. */
+  raw: { name: string; amount: string; date: string; chequeNo: string };
+  /** The cheque this row becomes, or null when it has problems. */
+  input: ChequeInput | null;
+  errors: ImportError[];
+}
+
+export interface ImportPreview {
+  fileName: string;
+  rows: ImportRow[];
+  validCount: number;
+  errorCount: number;
+}
+
+export interface ImportSummary {
+  id: number;
+  fileName: string;
+  createdAt: string;
+  rowCount: number;
+  unprintedCount: number;
+}
