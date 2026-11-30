@@ -1,6 +1,9 @@
+import { existsSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerGuard } from './auth/guard.js';
 import { registerAuthRoutes } from './auth/routes.js';
@@ -43,7 +46,30 @@ export async function buildApp(opts: { config: Config; now?: () => number }): Pr
     return fail(reply, 500, 'server_error', 'Something went wrong on the server');
   });
 
-  app.setNotFoundHandler((_request, reply) => fail(reply, 404, 'not_found', 'Not found'));
+  // The page may load scripts, styles and pictures only from this server, and may not be shown inside another site.
+  const contentPolicy = [
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' blob: data:",
+    "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'", "form-action 'self'",
+  ].join('; ');
+  app.addHook('onSend', async (_request, reply) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('x-frame-options', 'DENY');
+    reply.header('referrer-policy', 'no-referrer');
+    reply.header('content-security-policy', contentPolicy);
+  });
+
+  const webDir = opts.config.webDir ? resolve(opts.config.webDir) : null;
+  const hasWeb = webDir !== null && existsSync(join(webDir, 'index.html'));
+  if (hasWeb) await app.register(fastifyStatic, { root: webDir, wildcard: true });
+
+  app.setNotFoundHandler((request, reply) => {
+    const path = request.url.split('?')[0];
+    // Screen addresses such as /register are handled by the web app itself, so they all get its page.
+    if (hasWeb && request.method === 'GET' && !path.startsWith('/api/') && extname(path) === '') {
+      return reply.sendFile('index.html');
+    }
+    return fail(reply, 404, 'not_found', 'Not found');
+  });
 
   await app.register(cookie);
   await app.register(multipart);

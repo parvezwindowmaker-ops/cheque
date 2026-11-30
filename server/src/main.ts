@@ -1,7 +1,14 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 
 const config = loadConfig(process.env);
+if (!config.webDir) {
+  // After `npm run build` the web app sits next to the server.
+  const built = resolve(import.meta.dirname, '../../web/dist/web/browser');
+  if (existsSync(built)) config.webDir = built;
+}
 const app = await buildApp({ config });
 
 try {

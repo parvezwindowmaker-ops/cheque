@@ -1,0 +1,146 @@
+/* ChequeLeaf: one small set of shared styles. Screens add only what is particular to them. */
+:root {
+  --paper: #f5f3ec;
+  --surface: #ffffff;
+  --ink: #1b2330;
+  --ink-soft: #566070;
+  --line: #d9d5c8;
+  --line-soft: #ebe8de;
+  --accent: #0f5c4d;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2efe9;
+  --danger: #a3321f;
+  --danger-soft: #f8e6e1;
+  --warn: #8a5a00;
+  --warn-soft: #fbf0d6;
+  --radius: 6px;
+  --font: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.45 var(--font);
+}
+
+h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+a { color: var(--accent); }
+
+.muted { color: var(--ink-soft); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grow { flex: 1; }
+
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.row-end { justify-content: flex-end; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+
+.page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.page-head h1 { flex: 1; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+/* Buttons */
+.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { border-color: var(--ink-soft); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover:not(:disabled) { background: #0b4a3e; border-color: #0b4a3e; }
+.btn-danger { color: var(--danger); border-color: #e2bdb5; }
+.btn-quiet { border-color: transparent; background: transparent; color: var(--accent); padding: 4px 8px; }
+.btn-small { padding: 4px 10px; font-size: 13px; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Form fields */
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > span, .field > label { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.field .hint { font-size: 12px; color: var(--ink-soft); font-weight: 400; }
+.field .problem { font-size: 12px; color: var(--danger); font-weight: 500; }
+
+input[type='text'], input[type='password'], input[type='date'], input[type='number'], input[type='search'], select, textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 7px 9px;
+  width: 100%;
+  min-width: 0;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: 1px solid var(--accent); }
+input.ng-invalid.ng-touched, select.ng-invalid.ng-touched { border-color: var(--danger); }
+
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.form-grid .wide { grid-column: 1 / -1; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+
+/* Notices */
+.notice { padding: 9px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
+.notice-error { background: var(--danger-soft); border-color: #e2bdb5; color: var(--danger); }
+.notice-warn { background: var(--warn-soft); border-color: #ead9a8; color: var(--warn); }
+.notice-ok { background: var(--accent-soft); border-color: #b9d8cc; color: var(--accent); }
+
+/* Tables */
+table.data { width: 100%; border-collapse: collapse; background: var(--surface); }
+table.data th {
+  text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-soft);
+  padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+table.data td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+table.data tr:last-child td { border-bottom: 0; }
+table.data th.num { text-align: right; }
+table.data tfoot td { font-weight: 600; border-top: 1px solid var(--line); border-bottom: 0; }
+.table-wrap { border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; background: var(--surface); }
+.empty { padding: 28px 16px; text-align: center; color: var(--ink-soft); }
+
+.badge {
+  display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+  background: var(--line-soft); color: var(--ink-soft); white-space: nowrap;
+}
+.badge-ok { background: var(--accent-soft); color: var(--accent); }
+.badge-warn { background: var(--warn-soft); color: var(--warn); }
+.badge-off { background: var(--danger-soft); color: var(--danger); }
+
+/* Screens shown before login */
+.entry { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+.entry .card { width: 100%; max-width: 380px; padding: 24px; }
+.brand { font-weight: 700; font-size: 20px; letter-spacing: -0.02em; color: var(--accent); }
+.brand small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-soft); letter-spacing: 0; }
+
+/* Printing: only the print sheet reaches the paper when a cheque is being printed. */
+cl-print-sheet { display: none; }
+@media print {
+  body.printing-cheque { background: #fff; }
+  body.printing-cheque cl-print-sheet { display: block; }
+  body.printing-cheque cl-root > *:not(cl-print-sheet) { display: none !important; }
+  body:not(.printing-cheque) .no-print { display: none !important; }
+}
