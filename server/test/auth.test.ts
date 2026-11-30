@@ -1,0 +1,159 @@
+import type { FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PASSWORD, authHeaders, cookieFrom, makeApp, registerAndLogin } from './helpers.js';
+
+let app: FastifyInstance;
+let close: () => Promise<void>;
+let clock: number;
+
+beforeEach(async () => {
+  clock = 1_800_000_000_000;
+  const made = await makeApp({ now: () => clock });
+  app = made.app;
+  close = made.close;
+});
+afterEach(() => close());
+
+const state = async (cookie?: string) =>
+  (await app.inject({ method: 'GET', url: '/api/auth/state', headers: cookie ? { cookie } : {} })).json();
+const login = (username: string, password: string) =>
+  app.inject({ method: 'POST', url: '/api/auth/login', payload: { username, password } });
+const HOUR = 3_600_000;
+
+describe('accounts and login', () => {
+  it('starts with no accounts', async () => {
+    expect(await state()).toEqual({ hasAccounts: false, account: null, csrfToken: null });
+  });
+
+  it('registers an account and logs it in', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { businessName: 'Acme', username: 'owner', password: PASSWORD },
+    });
+    expect(res.statusCode).toBe(201);
+    const setCookie = String(res.headers['set-cookie']);
+    expect(setCookie).toMatch(/cl_session=.+HttpOnly/);
+    expect(setCookie).toMatch(/SameSite=Strict/);
+    const s = await state(cookieFrom(res.headers['set-cookie']));
+    expect(s.hasAccounts).toBe(true);
+    expect(s.account).toMatchObject({ username: 'owner', businessName: 'Acme' });
+    expect(typeof s.csrfToken).toBe('string');
+  });
+
+  it('refuses a password shorter than 8 characters', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { businessName: 'Acme', username: 'owner', password: 'abc1234' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect((await state()).hasAccounts).toBe(false);
+  });
+
+  it('refuses a username that is taken, whatever its case', async () => {
+    await registerAndLogin(app, 'owner');
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { businessName: 'Other', username: 'OWNER', password: PASSWORD },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('username_taken');
+  });
+
+  it('stores a hash, never the password', async () => {
+    await registerAndLogin(app, 'owner');
+    const row = app.db.prepare('SELECT password_hash FROM accounts').get() as { password_hash: string };
+    expect(row.password_hash.startsWith('scrypt$')).toBe(true);
+    expect(row.password_hash).not.toContain(PASSWORD);
+  });
+
+  it('refuses a wrong password', async () => {
+    await registerAndLogin(app, 'owner');
+    const res = await login('owner', 'wrong-password');
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe('bad_login');
+  });
+
+  it('logs in with the right password', async () => {
+    await registerAndLogin(app, 'owner');
+    const res = await login('owner', PASSWORD);
+    expect(res.statusCode).toBe(200);
+    expect((await state(cookieFrom(res.headers['set-cookie']))).account.username).toBe('owner');
+  });
+
+  it('locks a username for a minute after 5 failures', async () => {
+    await registerAndLogin(app, 'owner');
+    for (let n = 0; n < 5; n++) expect((await login('owner', 'wrong-password')).statusCode).toBe(401);
+    const locked = await login('owner', PASSWORD);
+    expect(locked.statusCode).toBe(429);
+    expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
+    clock += 61_000;
+    expect((await login('owner', PASSWORD)).statusCode).toBe(200);
+  });
+});
+
+describe('request guards', () => {
+  it('refuses a guarded route without a session', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/password',
+      payload: { oldPassword: PASSWORD, newPassword: 'another-pass-1' },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('refuses a change without the anti-forgery token', async () => {
+    const session = await registerAndLogin(app);
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/password', headers: { cookie: session.cookie },
+      payload: { oldPassword: PASSWORD, newPassword: 'another-pass-1' },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe('csrf');
+  });
+
+  it('changes the password only with the old one', async () => {
+    const session = await registerAndLogin(app, 'owner');
+    const change = (oldPassword: string) => app.inject({
+      method: 'POST', url: '/api/auth/password', headers: authHeaders(session),
+      payload: { oldPassword, newPassword: 'another-pass-1' },
+    });
+    const bad = await change('not-the-old-one');
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error.code).toBe('bad_password');
+    expect((await change(PASSWORD)).statusCode).toBe(200);
+    expect((await login('owner', 'another-pass-1')).statusCode).toBe(200);
+    expect((await login('owner', PASSWORD)).statusCode).toBe(401);
+  });
+
+  it('ends the session on logout', async () => {
+    const session = await registerAndLogin(app);
+    const res = await app.inject({ method: 'POST', url: '/api/auth/logout', headers: authHeaders(session) });
+    expect(res.statusCode).toBe(200);
+    expect((await state(session.cookie)).account).toBeNull();
+  });
+
+  it('expires a session after 12 idle hours', async () => {
+    const session = await registerAndLogin(app);
+    clock += 12 * HOUR + 1000;
+    expect((await state(session.cookie)).account).toBeNull();
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/password', headers: authHeaders(session),
+      payload: { oldPassword: PASSWORD, newPassword: 'another-pass-1' },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('keeps a session alive while it is used', async () => {
+    const session = await registerAndLogin(app);
+    clock += 11 * HOUR;
+    expect((await state(session.cookie)).account).not.toBeNull();
+    clock += 12 * HOUR - 1000;
+    expect((await state(session.cookie)).account).not.toBeNull();
+  });
+
+  it('answers unknown API paths with a JSON 404', async () => {
+    const session = await registerAndLogin(app);
+    const res = await app.inject({ method: 'GET', url: '/api/nope', headers: { cookie: session.cookie } });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe('not_found');
+  });
+});
