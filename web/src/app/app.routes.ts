@@ -16,7 +16,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'register' },
       { path: 'register', title: 'Register · ChequeLeaf', loadComponent: () => import('./register/register-page').then((m) => m.RegisterPage) },
-      { path: 'print', title: 'Print cheques · ChequeLeaf', loadComponent: placeholder, data: { title: 'Print cheques' } },
+      { path: 'print', title: 'Print cheques · ChequeLeaf', loadComponent: () => import('./print/print-screen').then((m) => m.PrintScreen) },
       { path: 'upload', title: 'Upload a list · ChequeLeaf', loadComponent: () => import('./upload/upload-page').then((m) => m.UploadPage) },
       { path: 'layouts', title: 'Cheque layouts · ChequeLeaf', loadComponent: () => import('./layouts/layout-list').then((m) => m.LayoutList) },
       {
