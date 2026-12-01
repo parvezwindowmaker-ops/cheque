@@ -9,7 +9,7 @@ type Handle = 'move' | 'nw' | 'ne' | 'sw' | 'se';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p class="muted">Drag the corners so the rectangle sits exactly on the edges of the cheque.</p>
-    <div class="stage" (pointermove)="drag($event)" (pointerup)="end()" (pointercancel)="end()">
+    <div class="stage" (pointermove)="drag($event)" (pointerup)="end()" (pointercancel)="end()" (lostpointercapture)="end()">
       <img #picture [src]="url()" alt="The picture you chose" draggable="false" (load)="loaded()" />
       @if (rect(); as r) {
         <div class="frame" [style.left.px]="r.x" [style.top.px]="r.y" [style.width.px]="r.w" [style.height.px]="r.h"
@@ -29,7 +29,8 @@ type Handle = 'move' | 'nw' | 'ne' | 'sw' | 'se';
   styles: `
     :host { display: flex; flex-direction: column; gap: 12px; }
     .stage { position: relative; display: inline-block; align-self: flex-start; line-height: 0; touch-action: none; user-select: none; overflow: hidden; }
-    img { max-width: min(100%, 860px); max-height: 70vh; display: block; }
+    /* The limit is a fixed length, not a percentage, so the stage is exactly as wide as the picture and the dimmed surround stops at its edge. */
+    img { max-width: min(860px, calc(100vw - 330px)); max-height: 70vh; display: block; }
     .frame { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgba(27, 35, 48, 0.45); cursor: move; }
     .handle { position: absolute; width: 14px; height: 14px; background: var(--surface); border: 2px solid var(--accent); border-radius: 50%; }
     .nw { left: -8px; top: -8px; cursor: nwse-resize; }
@@ -66,6 +67,8 @@ export class CropPicture {
     if (!from) return;
     event.stopPropagation();
     event.preventDefault();
+    // The corner keeps receiving the pointer until the button is released, even outside the picture.
+    (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
     this.active = { handle, startX: event.clientX, startY: event.clientY, from };
   }
 

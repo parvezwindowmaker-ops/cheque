@@ -4,6 +4,8 @@ export const FONTS = ['Arial', 'Calibri', 'Times New Roman', 'Courier New', 'Ver
 
 export const STANDARD_WIDTH_MM = 202;
 export const STANDARD_HEIGHT_MM = 92;
+/** The name of the ready-made layout every account starts with. */
+export const STANDARD_LAYOUT_NAME = 'Standard cheque (CTS-2010)';
 
 export function defaultSettings(businessName: string): Settings {
   return {

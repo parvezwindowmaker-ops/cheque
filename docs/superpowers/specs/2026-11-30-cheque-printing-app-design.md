@@ -92,6 +92,8 @@ These would make the product a failure even if it technically works:
 
 A layout describes one kind of cheque leaf, for example "HDFC current account". An account can have several and marks one as default.
 
+Every account starts with one ready-made layout, "Standard cheque (CTS-2010)": 202 × 92 mm with every field placed at a starting position, and set as the default. It is an ordinary layout the owner can rename, adjust or delete, and it is not recreated once deleted. Its positions are a starting point, not a measurement of any one bank's cheque. The layout list shows a small preview of each layout with sample details drawn on it. (Added 1 December 2026.)
+
 Setting up a layout:
 
 1. **Upload** a scan or photo of the cheque front (JPEG or PNG, up to 10 MB).

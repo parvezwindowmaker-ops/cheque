@@ -63,6 +63,60 @@ describe('LayoutEditor', () => {
     req.flush(layout());
   });
 
+  describe('dragging with the mouse', () => {
+    const pointer = (type: string, x: number, y: number): MouseEvent => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+      Object.defineProperty(event, 'pointerId', { value: 7 });
+      return event;
+    };
+    const payeeBox = () => el().querySelector<HTMLElement>('.box[data-key="payee"]')!;
+    const stage = () => el().querySelector<HTMLElement>('.stage')!;
+    const savedPayee = async () => {
+      await click('[data-test="save"]');
+      const req = server.expectOne({ method: 'PUT', url: '/api/layouts/1' });
+      const payee = (req.request.body as Layout).front.find((f) => f.key === 'payee')!;
+      req.flush(layout());
+      return payee;
+    };
+
+    it('moves a field by the distance it is dragged', async () => {
+      // One millimetre is 4.26 pixels on screen for a 202 mm leaf.
+      payeeBox().dispatchEvent(pointer('pointerdown', 100, 100));
+      stage().dispatchEvent(pointer('pointermove', 142.6, 121.3));
+      stage().dispatchEvent(pointer('pointerup', 142.6, 121.3));
+      await settle();
+      const payee = await savedPayee();
+      expect(payee.xMm).toBe(32);
+      expect(payee.yMm).toBe(25);
+    });
+
+    it('keeps hold of the pointer, so the drag still ends when the button is released outside the cheque', () => {
+      const capture = vi.fn();
+      const box = payeeBox();
+      box.setPointerCapture = capture;
+      box.dispatchEvent(pointer('pointerdown', 100, 100));
+      expect(capture).toHaveBeenCalledWith(7);
+    });
+
+    it('keeps hold of the pointer while resizing by the corner', () => {
+      const capture = vi.fn();
+      const grip = payeeBox().querySelector<HTMLElement>('.grip')!;
+      grip.setPointerCapture = capture;
+      grip.dispatchEvent(pointer('pointerdown', 100, 100));
+      expect(capture).toHaveBeenCalledWith(7);
+    });
+
+    it('stops moving the field once the pointer is lost', async () => {
+      payeeBox().dispatchEvent(pointer('pointerdown', 100, 100));
+      payeeBox().dispatchEvent(pointer('lostpointercapture', 100, 100));
+      stage().dispatchEvent(pointer('pointermove', 142.6, 121.3));
+      await settle();
+      const payee = await savedPayee();
+      expect(payee.xMm).toBe(22);
+      expect(payee.yMm).toBe(20);
+    });
+  });
+
   it('moves everything by half a millimetre with the fine adjustment', async () => {
     await click('[data-test="nudge-right"]');
     await click('[data-test="nudge-up"]');

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Layout } from '@chequeleaf/shared';
+import { STANDARD_LAYOUT_NAME, type Layout } from '@chequeleaf/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JPEG_TINY, PNG_1X1, authHeaders, fileUpload, makeApp, registerAndLogin, type Session } from './helpers.js';
@@ -40,14 +40,20 @@ describe('layouts', () => {
     expect(res.statusCode).toBe(201);
     const l: Layout = res.json();
     expect(l).toMatchObject({
-      name: 'HDFC', widthMm: 202, heightMm: 92, isDefault: true, font: 'Arial',
+      name: 'HDFC', widthMm: 202, heightMm: 92, isDefault: false, font: 'Arial',
       offsetXMm: 0, offsetYMm: 0, hasFrontImage: false, hasBackImage: false,
     });
     expect(l.front).toHaveLength(7);
     expect(l.back).toHaveLength(7);
   });
 
-  it('makes only the first layout the default, until another is chosen', async () => {
+  it('makes a new layout the default when the account has no other', async () => {
+    const [ready]: Layout[] = (await call(a, 'GET', '/api/layouts')).json();
+    expect((await call(a, 'DELETE', `/api/layouts/${ready.id}`)).statusCode).toBe(204);
+    expect((await create(a, 'HDFC')).isDefault).toBe(true);
+  });
+
+  it('keeps the default where it is until another layout is chosen', async () => {
     const first = await create(a, 'HDFC');
     const second = await create(a, 'SBI');
     expect(second.isDefault).toBe(false);
@@ -60,7 +66,7 @@ describe('layouts', () => {
     await create(a, 'HDFC');
     await create(a, 'SBI');
     const list: Layout[] = (await call(a, 'GET', '/api/layouts')).json();
-    expect(list.map((l) => l.name)).toEqual(['HDFC', 'SBI']);
+    expect(list.map((l) => l.name)).toEqual([STANDARD_LAYOUT_NAME, 'HDFC', 'SBI']);
   });
 
   it('saves moved fields and the fine adjustment', async () => {
@@ -88,7 +94,8 @@ describe('layouts', () => {
   });
 
   it('hands the default to another layout when the default is deleted', async () => {
-    const first = await create(a, 'HDFC');
+    const [first]: Layout[] = (await call(a, 'GET', '/api/layouts')).json();
+    expect(first.isDefault).toBe(true);
     const second = await create(a, 'SBI');
     expect((await call(a, 'DELETE', `/api/layouts/${first.id}`)).statusCode).toBe(204);
     expect((await fetchOne(a, second.id)).isDefault).toBe(true);
@@ -175,7 +182,9 @@ describe('another account', () => {
     expect((await call(b, 'DELETE', `/api/layouts/${l.id}`)).statusCode).toBe(404);
     expect((await call(b, 'GET', `/api/layouts/${l.id}/image/front`)).statusCode).toBe(404);
     expect((await upload(b, l.id, 'front', 'x.png', 'image/png', PNG_1X1)).statusCode).toBe(404);
-    expect((await call(b, 'GET', '/api/layouts')).json()).toEqual([]);
+    const theirs: Layout[] = (await call(b, 'GET', '/api/layouts')).json();
+    expect(theirs.map((x) => x.name)).toEqual([STANDARD_LAYOUT_NAME]); // only their own ready-made layout
+    expect(theirs.map((x) => x.id)).not.toContain(l.id);
     expect((await fetchOne(a, l.id)).name).toBe('HDFC');
   });
 });
@@ -187,6 +196,6 @@ describe('review findings', () => {
     expect((await app.inject({ method: 'GET', url: '/api/l%61youts' })).statusCode).toBe(401);
     const res = await app.inject({ method: 'POST', url: '/%61pi/layouts', headers: { cookie: a.cookie }, payload: { name: 'X' } });
     expect(res.statusCode).toBe(403);
-    expect((await call(a, 'GET', '/api/layouts')).json()).toHaveLength(1);
+    expect((await call(a, 'GET', '/api/layouts')).json()).toHaveLength(2); // the ready-made layout and the one created above
   });
 });

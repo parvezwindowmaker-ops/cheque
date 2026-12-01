@@ -1,7 +1,9 @@
 import { defaultSettings } from '@chequeleaf/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { inTransaction } from '../db.js';
 import { HttpError, parseBody } from '../http.js';
+import { insertStandardLayout } from '../layouts/seed.js';
 import { clearFailures, lockedForSeconds, recordFailure } from './lockout.js';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './password.js';
 import { SESSION_COOKIE, createSession, deleteOtherSessions, deleteSession } from './sessions.js';
@@ -43,10 +45,16 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     const body = parseBody(registerBody, request);
     if (byUsername(body.username)) throw new HttpError(409, 'username_taken', 'That username is already in use');
     const hash = await hashPassword(body.password);
-    const result = db
-      .prepare('INSERT INTO accounts (business_name, username, password_hash, settings, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(body.businessName, body.username, hash, JSON.stringify(defaultSettings(body.businessName)), app.now());
-    const account = byId(Number(result.lastInsertRowid))!;
+    // The account and its ready-made cheque layout are made together, so no account ever starts without a layout.
+    const accountId = inTransaction(db, () => {
+      const result = db
+        .prepare('INSERT INTO accounts (business_name, username, password_hash, settings, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(body.businessName, body.username, hash, JSON.stringify(defaultSettings(body.businessName)), app.now());
+      const id = Number(result.lastInsertRowid);
+      insertStandardLayout(db, id, app.now());
+      return id;
+    });
+    const account = byId(accountId)!;
     const session = createSession(db, account.id, app.now());
     setSessionCookie(reply, session.token);
     return reply.code(201).send({ account: publicAccount(account), csrfToken: session.csrf });

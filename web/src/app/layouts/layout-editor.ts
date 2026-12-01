@@ -86,7 +86,7 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
         </div>
 
         <div class="work">
-          <div class="stage" (pointermove)="drag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()">
+          <div class="stage" (pointermove)="drag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()" (lostpointercapture)="endDrag()">
             <cl-cheque-canvas
               [widthMm]="l.widthMm" [heightMm]="l.heightMm" [font]="l.font" [unit]="pxPerMm() + 'px'"
               [imageUrl]="imageUrl()" [items]="sampleItems()"
@@ -349,6 +349,8 @@ export class LayoutEditor implements OnInit {
 
   protected startDrag(event: PointerEvent, field: FieldBox, mode: 'move' | 'resize'): void {
     event.stopPropagation();
+    // The box keeps receiving the pointer until the button is released, so the drag also ends when that happens outside the cheque.
+    (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
     this.selectedKey.set(field.key);
     this.active = { key: field.key, mode, startX: event.clientX, startY: event.clientY, from: { ...field } };
   }

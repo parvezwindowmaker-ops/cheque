@@ -1,12 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { seedStandardLayouts } from './layouts/seed.js';
 
 /**
  * Schema changes in order. Each entry runs once per database and is never edited after release;
- * a later change is a new entry at the end.
+ * a later change is a new entry at the end. An entry is SQL, or a function for a change SQL cannot express.
  */
-export const migrations: string[] = [
+export const migrations: (string | ((db: DatabaseSync) => void))[] = [
   `CREATE TABLE accounts (
      id INTEGER PRIMARY KEY,
      business_name TEXT NOT NULL,
@@ -80,6 +81,8 @@ export const migrations: string[] = [
      row_count INTEGER NOT NULL
    );
    CREATE INDEX cheques_import ON cheques(import_id);`,
+  // Accounts made before ready-made layouts existed get the standard cheque layout, once. New accounts get theirs on sign-up.
+  (db) => seedStandardLayouts(db, Date.now()),
 ];
 
 export function openDb(dataDir: string): DatabaseSync {
@@ -91,7 +94,8 @@ export function openDb(dataDir: string): DatabaseSync {
   for (let n = row.v ?? 0; n < migrations.length; n++) {
     db.exec('BEGIN');
     try {
-      db.exec(migrations[n]);
+      const step = migrations[n];
+      if (typeof step === 'string') db.exec(step); else step(db);
       db.prepare('INSERT INTO schema_version (version) VALUES (?)').run(n + 1);
       db.exec('COMMIT');
     } catch (err) {
