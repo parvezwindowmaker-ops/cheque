@@ -204,7 +204,7 @@ export class PrintScreen implements OnInit {
     const c = this.selected();
     const l = this.layout();
     if (!c || !l) return { items: [], warnings: [] as PrintWarning[], blocked: false };
-    return this.build(c, l, this.backAllowed() ? this.side() : 'front');
+    return this.build(c, l, this.backAllowed() ? this.side() : 'front', true);
   });
   protected readonly canPrint = computed(() => {
     const c = this.selected();
@@ -272,8 +272,11 @@ export class PrintScreen implements OnInit {
     this.selectedId.set(list.some((c) => c.id === selectId) ? selectId : list[0]?.id ?? null);
   }
 
-  private build(cheque: Cheque, layout: Layout, side: Side) {
-    return buildPrintItems({ cheque, layout, settings: this.settings(), side, measureMm: this.measure.measureFor(layout.font) });
+  /** `forScreen` leaves out the layout's fine adjustment, which only corrects where the printer puts the page. */
+  private build(cheque: Cheque, layout: Layout, side: Side, forScreen = false) {
+    return buildPrintItems({
+      cheque, layout, settings: this.settings(), side, measureMm: this.measure.measureFor(layout.font), forScreen,
+    });
   }
 
   private page(cheque: Cheque, layout: Layout, side: Side): PrintPage {

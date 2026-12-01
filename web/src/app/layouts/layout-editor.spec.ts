@@ -81,6 +81,48 @@ describe('LayoutEditor', () => {
     req.flush(layout());
   });
 
+  it('saves unsaved changes before a test print, so the real print uses what was tested', async () => {
+    await click('[data-test="nudge-right"]');
+    await click('[data-test="test-print"]');
+    expect(printed).toHaveLength(0);
+    const req = server.expectOne({ method: 'PUT', url: '/api/layouts/1' });
+    expect(req.request.body).toMatchObject({ offsetXMm: 0.5 });
+    req.flush({ ...layout(), offsetXMm: 0.5 });
+    await settle();
+    expect(printed).toHaveLength(1);
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('does not test print when the save fails', async () => {
+    await click('[data-test="nudge-right"]');
+    await click('[data-test="test-print"]');
+    server.expectOne({ method: 'PUT', url: '/api/layouts/1' })
+      .flush({ error: { code: 'invalid', message: 'Not saved' } }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+    expect(printed).toHaveLength(0);
+    expect(el().textContent).toContain('Not saved');
+  });
+
+  it('knows when it holds unsaved changes', async () => {
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+    await click('[data-test="nudge-right"]');
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('draws the sample on screen without the fine adjustment but test-prints with it', async () => {
+    await click('[data-test="nudge-right"]');
+    await click('[data-test="nudge-right"]');
+    const show = el().querySelector<HTMLInputElement>('[data-test="show-sample"]')!;
+    show.click();
+    await settle();
+    const payee = Array.from(el().querySelectorAll<HTMLElement>('cl-cheque-canvas .item')).find((n) => n.textContent?.includes('Sample Party'))!;
+    expect(payee.style.getPropertyValue('--x')).toBe('22');
+    await click('[data-test="test-print"]');
+    server.expectOne({ method: 'PUT', url: '/api/layouts/1' }).flush({ ...layout(), offsetXMm: 1 });
+    await settle();
+    expect(printed[0][0].items.find((i) => i.key === 'payee')?.xMm).toBe(23);
+  });
+
   it('test-prints sample text with outlines and without the picture', async () => {
     await click('[data-test="test-print"]');
     expect(printed).toHaveLength(1);

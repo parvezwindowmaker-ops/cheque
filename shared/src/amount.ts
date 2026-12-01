@@ -14,7 +14,9 @@ export function parseAmountToPaise(input: string | number): number | null {
   let paise: number;
   if (typeof input === 'number') {
     if (!Number.isFinite(input)) return null;
-    paise = Math.round(input * 100);
+    // A spreadsheet shows 1.005 as 1.01, but in binary 1.005 * 100 is 100.49999999999999.
+    // Trimming to 15 significant digits first (the precision a spreadsheet keeps) gives the amount the user saw.
+    paise = Math.round(Number((input * 100).toPrecision(15)));
   } else {
     const cleaned = input.replace(/[₹,\s]/g, '');
     const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(cleaned);

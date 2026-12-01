@@ -88,6 +88,13 @@ describe('buildPrintItems, front', () => {
     });
   });
 
+  it('leaves the fine adjustment out of what is drawn on screen', () => {
+    const base = build();
+    const layout = makeLayout((_f, l) => { l.offsetXMm = 1.5; l.offsetYMm = -0.5; });
+    const onScreen = buildPrintItems({ cheque: makeCheque(), layout, settings, side: 'front', measureMm, forScreen: true });
+    expect(onScreen.items.map((i) => [i.xMm, i.yMm])).toEqual(base.items.map((i) => [i.xMm, i.yMm]));
+  });
+
   it('blocks printing when the words do not fit both lines', () => {
     const r = build({ layout: makeLayout((f) => { f.words2.wMm = 40; }) });
     expect(r.warnings).toContain('words_overflow');

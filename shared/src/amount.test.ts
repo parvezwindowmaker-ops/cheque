@@ -46,6 +46,13 @@ describe('parseAmountToPaise', () => {
   ];
   it.each(parsed)('parseAmountToPaise(%s)', (i, p) => expect(parseAmountToPaise(i)).toBe(p));
 
+  it('reads a spreadsheet number as the spreadsheet shows it to two decimals', () => {
+    expect(parseAmountToPaise(1054908.505)).toBe(105490851);
+    expect(parseAmountToPaise(1.005)).toBe(101);
+    expect(parseAmountToPaise(1234.5649)).toBe(123456);
+    expect(parseAmountToPaise(2.675)).toBe(268);
+  });
+
   it('exposes the limits', () => {
     expect(MIN_PAISE).toBe(100);
     expect(MAX_PAISE).toBe(999999999999);

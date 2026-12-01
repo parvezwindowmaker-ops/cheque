@@ -6,6 +6,7 @@ describe('PrintService', () => {
   let service: PrintService;
   let pagesWhilePrinting = -1;
   let classWhilePrinting = false;
+  let pageRuleWhilePrinting = '';
 
   beforeEach(() => {
     service = TestBed.inject(PrintService);
@@ -13,15 +14,20 @@ describe('PrintService', () => {
     window.print = () => {
       pagesWhilePrinting = service.pages().length;
       classWhilePrinting = document.body.classList.contains('printing-cheque');
+      pageRuleWhilePrinting = document.getElementById('cl-page')?.textContent ?? '';
       window.dispatchEvent(new Event('afterprint'));
     };
   });
 
   it('sets the paper to the size of the cheque leaf with no margins', async () => {
     await service.print([page]);
-    const css = document.getElementById('cl-page')?.textContent ?? '';
-    expect(css).toContain('size: 202mm 92mm');
-    expect(css).toContain('margin: 0');
+    expect(pageRuleWhilePrinting).toContain('size: 202mm 92mm');
+    expect(pageRuleWhilePrinting).toContain('margin: 0');
+  });
+
+  it('takes the leaf-sized page rule away afterwards, so a report prints on ordinary paper', async () => {
+    await service.print([page]);
+    expect(document.getElementById('cl-page')).toBeNull();
   });
 
   it('shows the pages only while the print dialog is open', async () => {

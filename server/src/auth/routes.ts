@@ -60,12 +60,12 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         'retry-after': String(wait),
       });
     }
+    // The attempt is counted before the slow password check, so attempts sent at the same moment
+    // cannot all slip past the lock. A correct password wipes the count below.
+    recordFailure(db, body.username, app.now());
     const account = byUsername(body.username);
     const ok = await verifyPassword(body.password, account?.password_hash ?? DUMMY_HASH);
-    if (!account || !ok) {
-      recordFailure(db, body.username, app.now());
-      throw new HttpError(401, 'bad_login', 'Wrong username or password');
-    }
+    if (!account || !ok) throw new HttpError(401, 'bad_login', 'Wrong username or password');
     clearFailures(db, body.username);
     const session = createSession(db, account.id, app.now());
     setSessionCookie(reply, session.token);

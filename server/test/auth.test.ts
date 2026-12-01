@@ -157,3 +157,38 @@ describe('request guards', () => {
     expect(res.json().error.code).toBe('not_found');
   });
 });
+
+describe('review findings', () => {
+  it('guards an API address however its letters are encoded', async () => {
+    const session = await registerAndLogin(app);
+    expect((await app.inject({ method: 'GET', url: '/%61pi/auth/state' })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/%61pi/nope' })).statusCode).toBe(401);
+    const noCookie = await app.inject({ method: 'POST', url: '/%61pi/auth/password', payload: { oldPassword: PASSWORD, newPassword: 'another-pass-1' } });
+    expect(noCookie.statusCode).toBe(401);
+    const noToken = await app.inject({
+      method: 'POST', url: '/%61pi/auth/password', headers: { cookie: session.cookie },
+      payload: { oldPassword: PASSWORD, newPassword: 'another-pass-1' },
+    });
+    expect(noToken.statusCode).toBe(403);
+    expect((await login('owner', PASSWORD)).statusCode).toBe(200);
+  });
+
+  it('holds the lock when many wrong passwords arrive at once', async () => {
+    await registerAndLogin(app, 'owner');
+    const results = await Promise.all(Array.from({ length: 30 }, () => login('owner', 'wrong-password')));
+    const codes = results.map((r) => r.statusCode);
+    expect(codes.filter((c) => c === 401)).toHaveLength(5);
+    expect(codes.filter((c) => c === 429)).toHaveLength(25);
+    expect((await login('owner', PASSWORD)).statusCode).toBe(429);
+    clock += 61_000;
+    expect((await login('owner', PASSWORD)).statusCode).toBe(200);
+  });
+
+  it('does not count a correct login that arrives beside wrong ones', async () => {
+    await registerAndLogin(app, 'owner');
+    const [good, ...bad] = await Promise.all([login('owner', PASSWORD), login('owner', 'wrong-1'), login('owner', 'wrong-2')]);
+    expect(good.statusCode).toBe(200);
+    expect(bad.map((r) => r.statusCode)).toEqual([401, 401]);
+    expect((await login('owner', PASSWORD)).statusCode).toBe(200);
+  });
+});

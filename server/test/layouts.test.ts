@@ -179,3 +179,14 @@ describe('another account', () => {
     expect((await fetchOne(a, l.id)).name).toBe('HDFC');
   });
 });
+
+describe('review findings', () => {
+  it('refuses an encoded API address without a login', async () => {
+    await create(a);
+    expect((await app.inject({ method: 'GET', url: '/%61pi/layouts' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/api/l%61youts' })).statusCode).toBe(401);
+    const res = await app.inject({ method: 'POST', url: '/%61pi/layouts', headers: { cookie: a.cookie }, payload: { name: 'X' } });
+    expect(res.statusCode).toBe(403);
+    expect((await call(a, 'GET', '/api/layouts')).json()).toHaveLength(1);
+  });
+});

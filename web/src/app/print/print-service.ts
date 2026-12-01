@@ -34,6 +34,8 @@ export class PrintService {
       const finish = () => {
         win.removeEventListener('afterprint', finish);
         this.doc.body.classList.remove('printing-cheque');
+        // The leaf-sized page rule must not stay behind, or a report printed next would come out cheque-sized.
+        this.doc.getElementById('cl-page')?.remove();
         this.pages.set([]);
         resolve();
       };

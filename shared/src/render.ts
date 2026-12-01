@@ -51,8 +51,14 @@ export function buildPrintItems(input: {
   settings: Settings;
   side: 'front' | 'back';
   measureMm: MeasureMm;
+  /**
+   * True for a preview over the cheque picture. The layout's fine adjustment corrects for where a printer
+   * puts the page, so it moves what goes to paper and is left out of what is drawn on screen.
+   */
+  forScreen?: boolean;
 }): { items: PrintItem[]; warnings: PrintWarning[]; blocked: boolean } {
-  const { cheque, layout, settings, side, measureMm } = input;
+  const { cheque, settings, side, measureMm } = input;
+  const layout = input.forScreen ? { ...input.layout, offsetXMm: 0, offsetYMm: 0 } : input.layout;
   const items: PrintItem[] = [];
   const warnings: PrintWarning[] = [];
   let blocked = false;

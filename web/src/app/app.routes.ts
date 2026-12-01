@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, loginGuard } from './core/auth-guard';
+import { unsavedGuard } from './layouts/unsaved-guard';
 
 export const routes: Routes = [
   { path: 'setup', title: 'Create account · ChequeLeaf', loadComponent: () => import('./auth/setup').then((m) => m.Setup) },
@@ -18,7 +19,7 @@ export const routes: Routes = [
       { path: 'upload', title: 'Upload a list · ChequeLeaf', loadComponent: () => import('./upload/upload-page').then((m) => m.UploadPage) },
       { path: 'layouts', title: 'Cheque layouts · ChequeLeaf', loadComponent: () => import('./layouts/layout-list').then((m) => m.LayoutList) },
       {
-        path: 'layouts/:id', title: 'Cheque layout · ChequeLeaf',
+        path: 'layouts/:id', title: 'Cheque layout · ChequeLeaf', canDeactivate: [unsavedGuard],
         loadComponent: () => import('./layouts/layout-editor').then((m) => m.LayoutEditor),
       },
       { path: 'reports', title: 'Reports · ChequeLeaf', loadComponent: () => import('./reports/reports-page').then((m) => m.ReportsPage) },

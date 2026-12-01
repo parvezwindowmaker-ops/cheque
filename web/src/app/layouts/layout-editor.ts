@@ -80,7 +80,7 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
             {{ hasPicture() ? 'Replace picture' : 'Upload picture of the ' + side() }}
             <input type="file" accept="image/png,image/jpeg" hidden (change)="chooseFile($event)" />
           </label>
-          <label class="check"><input type="checkbox" [checked]="showSample()" #s (change)="showSample.set(s.checked)" /> Show sample text</label>
+          <label class="check"><input type="checkbox" data-test="show-sample" [checked]="showSample()" #s (change)="showSample.set(s.checked)" /> Show sample text</label>
           <span class="grow"></span>
           <span class="muted">Drag a box to move it, drag its corner to resize. Arrow keys move it 0.5 mm.</span>
         </div>
@@ -246,7 +246,7 @@ export class LayoutEditor implements OnInit {
     const last = this.fields().find((f) => f.key === 'dateLast');
     return first && last && first.enabled ? dateBoxes(first, last).slice(1, 7) : [];
   });
-  protected readonly sampleItems = computed<PrintItem[]>(() => (this.showSample() ? this.buildSample() : []));
+  protected readonly sampleItems = computed<PrintItem[]>(() => (this.showSample() ? this.buildSample(true) : []));
 
   ngOnInit(): void {
     void this.load();
@@ -263,6 +263,11 @@ export class LayoutEditor implements OnInit {
     } catch (err) {
       this.error.set(errorMessage(err, 'This layout could not be opened.'));
     }
+  }
+
+  /** True while the screen holds changes the server has not been given. Asked before the user leaves. */
+  hasUnsavedChanges(): boolean {
+    return this.dirty();
   }
 
   protected label(key: string): string {
@@ -406,9 +411,10 @@ export class LayoutEditor implements OnInit {
     }
   }
 
-  protected async save(): Promise<void> {
+  /** Resolves to true when the layout is saved. */
+  protected async save(): Promise<boolean> {
     const l = this.layout();
-    if (!l || this.saving()) return;
+    if (!l || this.saving()) return false;
     this.saving.set(true);
     this.error.set('');
     try {
@@ -416,8 +422,10 @@ export class LayoutEditor implements OnInit {
       this.layout.set({ ...saved, hasFrontImage: l.hasFrontImage, hasBackImage: l.hasBackImage });
       this.dirty.set(false);
       this.savedNote.set(true);
+      return true;
     } catch (err) {
       this.error.set(errorMessage(err, 'The layout could not be saved.'));
+      return false;
     } finally {
       this.saving.set(false);
     }
@@ -425,16 +433,20 @@ export class LayoutEditor implements OnInit {
 
   /** Prints made-up details with an outline around every field. The cheque picture is not part of it. */
   protected async testPrint(): Promise<void> {
+    // What is tested must be what the real print will use, so unsaved changes are saved first.
+    if (this.dirty() && !(await this.save())) return;
     const l = this.layout();
     if (!l) return;
-    await this.printer.print([{ widthMm: l.widthMm, heightMm: l.heightMm, font: l.font, items: this.buildSample(), outlines: true }]);
+    await this.printer.print([{ widthMm: l.widthMm, heightMm: l.heightMm, font: l.font, items: this.buildSample(false), outlines: true }]);
   }
 
-  private buildSample(): PrintItem[] {
+  /** Sample details for this side. On screen they sit on the boxes; on paper the fine adjustment is added. */
+  private buildSample(forScreen: boolean): PrintItem[] {
     const l = this.layout();
     if (!l) return [];
     return buildPrintItems({
-      cheque: sampleCheque(), layout: l, settings: this.settings(), side: this.side(), measureMm: this.measure.measureFor(l.font),
+      cheque: sampleCheque(), layout: l, settings: this.settings(), side: this.side(),
+      measureMm: this.measure.measureFor(l.font), forScreen,
     }).items;
   }
 }

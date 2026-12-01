@@ -121,6 +121,15 @@ describe('PrintScreen', () => {
     expect(Object.keys(page).sort()).toEqual(['font', 'heightMm', 'items', 'outlines', 'widthMm']);
   });
 
+  it('previews on the boxes and applies the fine adjustment only to the paper', async () => {
+    await open({ layouts: [layout({ offsetXMm: 2, offsetYMm: 1 })] });
+    const payee = Array.from(el().querySelectorAll<HTMLElement>('.preview .item')).find((n) => n.textContent?.includes('Rajesh'))!;
+    expect(payee.style.getPropertyValue('--x')).toBe('22');
+    expect(payee.style.getPropertyValue('--y')).toBe('20');
+    await click(find('print'));
+    expect(printed[0][0].items.find((i) => i.key === 'payee')).toMatchObject({ xMm: 24, yMm: 21 });
+  });
+
   it('marks the cheque printed on Yes and moves to the next one', async () => {
     await open();
     await click(find('print'));

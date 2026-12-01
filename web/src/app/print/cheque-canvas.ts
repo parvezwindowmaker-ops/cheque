@@ -37,6 +37,8 @@ import type { PrintItem } from '@chequeleaf/shared';
     :host { display: block; }
     .leaf { position: relative; width: calc(var(--u) * var(--w)); height: calc(var(--u) * var(--h)); color: #000; }
     .picture { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+    /* The picture is a guide for the screen. It never reaches paper, even if the user prints the screen itself with Ctrl+P. */
+    @media print { .picture { display: none !important; } }
     .item {
       position: absolute;
       left: calc(var(--u) * var(--x));
