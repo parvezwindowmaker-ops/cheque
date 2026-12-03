@@ -11,25 +11,10 @@ import { ChequeCanvas } from '../print/cheque-canvas';
 import { PrintService } from '../print/print-service';
 import { TextMeasure } from '../print/text-measure';
 import { CropPicture } from './crop-picture';
+import { FIELD_LABELS } from './field-labels';
 import { clampBox, snapMm } from './geometry';
 import { LayoutsApi, type Side } from './layouts-api';
 
-const LABELS: Record<string, string> = {
-  payee: 'Payee name',
-  dateFirst: 'Date: first digit',
-  dateLast: 'Date: last digit',
-  words1: 'Amount in words, line 1',
-  words2: 'Amount in words, line 2',
-  figures: 'Amount in figures',
-  crossing: 'A/c Payee crossing',
-  benName: 'Beneficiary name',
-  benAccountNo: 'Account number',
-  benAccountType: 'Account type',
-  benBank: 'Bank name',
-  benIfsc: 'IFSC',
-  benMobile: 'Mobile',
-  billNo: 'Bill number',
-};
 const STEP_MM = 0.5;
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 
@@ -271,7 +256,7 @@ export class LayoutEditor implements OnInit {
   }
 
   protected label(key: string): string {
-    return LABELS[key] ?? key;
+    return FIELD_LABELS[key] ?? key;
   }
 
   protected limit(value: number, min: number, max: number, fallback: number): number {

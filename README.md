@@ -32,7 +32,7 @@ To stop it, press Ctrl+C in the window where it is running.
 2. **Cheque layouts.** Every account starts with a ready-made layout, "Standard cheque (CTS-2010)", at the standard Indian cheque size of 202 × 92 mm with every field placed. Open it (or add another with **Add layout**, one per bank or account), upload a flat scan or photo of your cheque, crop it to the cheque's edges, drag each box onto its place and save. The field positions are a starting point, not a measurement of any one bank's cheque.
 3. **Test print on plain paper** from the layout screen, hold the page against a real cheque, and use the fine adjustment arrows until it lines up. The steps are in [docs/print-check.md](docs/print-check.md).
 4. **Register → New cheque**, or **Upload a list**.
-5. **Print cheques**: select an entry, look at the preview, print, and answer "Did it print correctly?".
+5. **Print cheques**: select an entry, look at the preview, print, and answer "Did it print correctly?". If a detail sits in the wrong place, choose **Adjust position** on the same screen: upload or replace the picture of your cheque, drag each detail onto its place (arrow keys move it 0.5 mm), shift the whole print if your printer lands a little off, and **Save positions**. The new positions are saved to the layout, so every cheque printed with it follows.
 
 ### Printing
 

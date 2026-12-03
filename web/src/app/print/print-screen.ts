@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   buildPrintItems, defaultSettings, formatFigures,
@@ -10,6 +10,7 @@ import { errorMessage } from '../core/errors';
 import { LayoutsApi, type Side } from '../layouts/layouts-api';
 import { ChequesApi } from '../register/cheques-api';
 import { showDate } from '../register/today';
+import { AdjustLayout } from './adjust-layout';
 import { ChequeCanvas } from './cheque-canvas';
 import { batchOrder, canPrintBack, nextUnprinted, resolveLayout } from './print-job';
 import { PrintPage, PrintService } from './print-service';
@@ -24,7 +25,7 @@ const WARNINGS: Record<PrintWarning, string> = {
 @Component({
   selector: 'cl-print-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ChequeCanvas],
+  imports: [RouterLink, ChequeCanvas, AdjustLayout],
   template: `
     <div class="page-head"><h1>Print cheques</h1></div>
     @if (error()) { <div class="notice notice-error" role="alert" style="margin-bottom: 12px">{{ error() }}</div> }
@@ -90,6 +91,9 @@ const WARNINGS: Record<PrintWarning, string> = {
               <strong>{{ c.partyName }}</strong>
               <span class="muted">Layout: {{ l.name }}</span>
               <span class="grow"></span>
+              @if (!adjusting()) {
+                <button class="btn btn-small" type="button" data-test="adjust" (click)="adjusting.set(true)">Adjust position</button>
+              }
               @if (backAllowed()) {
                 <div class="switch" role="group" aria-label="Side shown">
                   <button type="button" [class.on]="side() === 'front'" (click)="side.set('front')">Front</button>
@@ -97,12 +101,25 @@ const WARNINGS: Record<PrintWarning, string> = {
                 </div>
               }
             </div>
-            <div class="preview">
-              <cl-cheque-canvas
-                [widthMm]="l.widthMm" [heightMm]="l.heightMm" [font]="l.font" [unit]="pxPerMm() + 'px'"
-                [imageUrl]="imageUrl()" [items]="job().items"
+            @if (adjusting()) {
+              <cl-adjust-layout
+                [layout]="l" [cheque]="c" [settings]="settings()" [unit]="pxPerMm()" [side]="shownSide()" [imageUrl]="imageUrl()"
+                (saved)="positionsSaved($event)" (pictureChanged)="pictureAdded(l.id, $event)" (closed)="adjusting.set(false)"
               />
-            </div>
+            } @else {
+              <div class="preview">
+                <cl-cheque-canvas
+                  [widthMm]="l.widthMm" [heightMm]="l.heightMm" [font]="l.font" [unit]="pxPerMm() + 'px'"
+                  [imageUrl]="imageUrl()" [items]="job().items"
+                />
+              </div>
+              @if (!imageUrl()) {
+                <div class="row" style="margin-top: 8px">
+                  <span class="muted">No picture of your cheque in this layout yet.</span>
+                  <button class="btn btn-small" type="button" data-test="add-picture" (click)="adjusting.set(true)">Add a picture</button>
+                </div>
+              }
+            }
             @for (w of job().warnings; track w) {
               <div class="notice" [class.notice-error]="w === 'words_overflow'" [class.notice-warn]="w !== 'words_overflow'" style="margin-top: 8px">
                 {{ warningText(w) }}
@@ -120,13 +137,17 @@ const WARNINGS: Record<PrintWarning, string> = {
         <div class="row actions">
           <button class="btn btn-primary" type="button" data-test="print" [disabled]="!canPrint()" (click)="printOne('front')">Print</button>
           @if (backAllowed()) {
-            <button class="btn" type="button" data-test="print-back" (click)="printOne('back')">Print back</button>
+            <button class="btn" type="button" data-test="print-back" [disabled]="adjusting()" (click)="printOne('back')">Print back</button>
           }
-          <button class="btn" type="button" data-test="print-selected" [disabled]="!!batchProblem() || ticked().size === 0" (click)="printBatch()">
+          <button class="btn" type="button" data-test="print-selected" [disabled]="!!batchProblem() || ticked().size === 0 || adjusting()" (click)="printBatch()">
             Print selected ({{ ticked().size }})
           </button>
           <span class="grow"></span>
-          <span class="muted">Print at 100% (Actual size), margins None. Only the details are printed, not the picture.</span>
+          @if (adjusting()) {
+            <span class="muted">Save or cancel the new positions before printing.</span>
+          } @else {
+            <span class="muted">Print at 100% (Actual size), margins None. Only the details are printed, not the picture.</span>
+          }
         </div>
         @if (batchProblem(); as problem) { <div class="notice notice-warn" style="margin-top: 8px">{{ problem }}</div> }
       </section>
@@ -173,8 +194,13 @@ export class PrintScreen implements OnInit {
   protected readonly loaded = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  private readonly settings = signal<Settings>(defaultSettings(''));
+  /** True while the details are being moved on the cheque picture. Nothing is printed until that is saved or cancelled. */
+  protected readonly adjusting = signal(false);
+  protected readonly settings = signal<Settings>(defaultSettings(''));
   private readonly query = signal('');
+  /** Changes when a picture is uploaded, so the browser fetches the new one. */
+  private readonly stamp = signal(0);
+  private readonly adjuster = viewChild(AdjustLayout);
 
   protected readonly figures = formatFigures;
   protected readonly showDate = showDate;
@@ -193,23 +219,25 @@ export class PrintScreen implements OnInit {
     const l = this.layout();
     return l ? Math.min(5, Math.round((780 / l.widthMm) * 100) / 100) : 4;
   });
+  /** The back is shown only for a cheque that has one to print. */
+  protected readonly shownSide = computed<Side>(() => (this.backAllowed() ? this.side() : 'front'));
   protected readonly imageUrl = computed(() => {
     const l = this.layout();
-    const side = this.backAllowed() ? this.side() : 'front';
+    const side = this.shownSide();
     if (!l || !(side === 'front' ? l.hasFrontImage : l.hasBackImage)) return null;
-    return this.layoutsApi.imageUrl(l.id, side);
+    return this.layoutsApi.imageUrl(l.id, side, this.stamp());
   });
   /** What would be printed for the selected cheque and the side being shown. */
   protected readonly job = computed(() => {
     const c = this.selected();
     const l = this.layout();
     if (!c || !l) return { items: [], warnings: [] as PrintWarning[], blocked: false };
-    return this.build(c, l, this.backAllowed() ? this.side() : 'front', true);
+    return this.build(c, l, this.shownSide(), true);
   });
   protected readonly canPrint = computed(() => {
     const c = this.selected();
     const l = this.layout();
-    return !!c && !!l && c.status !== 'cancelled' && !this.build(c, l, 'front').blocked && !this.busy();
+    return !!c && !!l && c.status !== 'cancelled' && !this.build(c, l, 'front').blocked && !this.busy() && !this.adjusting();
   });
   /** Why the ticked cheques cannot be printed together, or '' when they can. */
   protected readonly batchProblem = computed(() => {
@@ -270,6 +298,23 @@ export class PrintScreen implements OnInit {
     }
     const list = this.cheques();
     this.selectedId.set(list.some((c) => c.id === selectId) ? selectId : list[0]?.id ?? null);
+    if (this.selectedId() === null) this.adjusting.set(false);
+  }
+
+  /** True while details have been moved on the cheque and not saved. Asked before the user leaves. */
+  hasUnsavedChanges(): boolean {
+    return this.adjuster()?.hasUnsavedChanges() ?? false;
+  }
+
+  protected positionsSaved(saved: Layout): void {
+    this.layouts.update((list) => list.map((l) => (l.id === saved.id ? saved : l)));
+    this.adjusting.set(false);
+  }
+
+  protected pictureAdded(layoutId: number, side: Side): void {
+    const change = side === 'front' ? { hasFrontImage: true } : { hasBackImage: true };
+    this.layouts.update((list) => list.map((l) => (l.id === layoutId ? { ...l, ...change } : l)));
+    this.stamp.update((n) => n + 1);
   }
 
   /** `forScreen` leaves out the layout's fine adjustment, which only corrects where the printer puts the page. */
@@ -289,6 +334,15 @@ export class PrintScreen implements OnInit {
   }
 
   protected select(id: number): void {
+    if (this.adjusting()) {
+      // The positions belong to the layout, so they stay on screen for another cheque of the same layout.
+      const next = this.cheques().find((c) => c.id === id);
+      const sameLayout = !!next && resolveLayout(next, this.layouts())?.id === this.layout()?.id;
+      if (!sameLayout) {
+        if (this.hasUnsavedChanges() && !confirm('The new positions are not saved. Leave without saving them?')) return;
+        this.adjusting.set(false);
+      }
+    }
     this.selectedId.set(id);
     this.side.set('front');
   }
@@ -327,14 +381,14 @@ export class PrintScreen implements OnInit {
   protected async printOne(side: Side): Promise<void> {
     const c = this.selected();
     const l = this.layout();
-    if (!c || !l || (side === 'front' && !this.canPrint())) return;
+    if (!c || !l || this.adjusting() || (side === 'front' && !this.canPrint())) return;
     await this.printer.print([this.page(c, l, side)]);
     // The back carries no status of its own; only the front is confirmed.
     if (side === 'front') this.asking.set([c.id]);
   }
 
   protected async printBatch(): Promise<void> {
-    if (this.batchProblem()) return;
+    if (this.batchProblem() || this.adjusting()) return;
     const chosen = batchOrder(this.cheques().filter((c) => this.ticked().has(c.id) && c.status !== 'cancelled'));
     if (chosen.length === 0) return;
     const layout = resolveLayout(chosen[0], this.layouts());

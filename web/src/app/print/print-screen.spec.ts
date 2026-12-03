@@ -2,7 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { defaultFields, defaultSettings, type Cheque, type Layout } from '@chequeleaf/shared';
+import { AdjustLayout } from './adjust-layout';
 import { PrintPage, PrintService } from './print-service';
 import { PrintScreen } from './print-screen';
 
@@ -177,6 +179,126 @@ describe('PrintScreen', () => {
     await click(tick(7));
     expect(el().textContent).toContain('Select cheques that use the same layout');
     expect(find('print-selected')!.disabled).toBe(true);
+  });
+
+  describe('adjusting the position', () => {
+    const pointer = (type: string, x: number, y: number): MouseEvent => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+      Object.defineProperty(event, 'pointerId', { value: 7 });
+      return event;
+    };
+    const adjuster = () => fixture.debugElement.query(By.directive(AdjustLayout));
+    /** Drags the payee name ten millimetres to the right. One millimetre is 3.86 pixels on this screen for a 202 mm leaf. */
+    const dragPayee = async () => {
+      el().querySelector<HTMLElement>('.handle[data-key="payee"]')!.dispatchEvent(pointer('pointerdown', 100, 100));
+      el().querySelector<HTMLElement>('.stage')!.dispatchEvent(pointer('pointermove', 138.6, 100));
+      el().querySelector<HTMLElement>('.stage')!.dispatchEvent(pointer('pointerup', 138.6, 100));
+      await settle();
+    };
+    const payeeX = () => Array.from(el().querySelectorAll<HTMLElement>('.item'))
+      .find((n) => n.textContent?.includes('Rajesh'))!.style.getPropertyValue('--x');
+
+    it('shows the cheque on its picture with every detail ready to move, and holds printing meanwhile', async () => {
+      await open();
+      expect(adjuster()).toBeNull();
+      await click(find('adjust'));
+      expect(adjuster()).not.toBeNull();
+      expect(el().querySelector('cl-adjust-layout img')!.getAttribute('src')).toContain('/api/layouts/1/image/front');
+      expect(el().querySelector('cl-adjust-layout')!.textContent).toContain('**Rajesh Collection**');
+      expect(el().querySelectorAll('.handle')).toHaveLength(6);
+      expect(find('print')!.disabled).toBe(true);
+      expect(find('print-selected')!.disabled).toBe(true);
+      expect(el().textContent).toContain('Save or cancel the new positions before printing.');
+    });
+
+    it('prints with the new positions once they are saved', async () => {
+      await open();
+      await click(find('adjust'));
+      await dragPayee();
+      await click(find('save-positions'));
+      const req = server.expectOne({ method: 'PUT', url: '/api/layouts/1' });
+      const body = req.request.body as Layout;
+      expect(body.front.find((f) => f.key === 'payee')!.xMm).toBe(32);
+      req.flush({ ...layout(), ...body });
+      await settle();
+
+      expect(adjuster()).toBeNull();
+      expect(payeeX()).toBe('32');
+      expect(el().querySelector('.preview img')).not.toBeNull();
+      await click(find('print'));
+      expect(printed[0][0].items.find((i) => i.key === 'payee')).toMatchObject({ xMm: 32, yMm: 20 });
+    });
+
+    it('goes back to the saved positions when the adjustment is cancelled', async () => {
+      await open();
+      await click(find('adjust'));
+      await dragPayee();
+      await click(find('close-adjust'));
+      expect(adjuster()).toBeNull();
+      expect(payeeX()).toBe('22');
+      expect(find('print')!.disabled).toBe(false);
+      server.expectNone({ method: 'PUT', url: '/api/layouts/1' });
+    });
+
+    it('offers to add a picture of the cheque when the layout has none', async () => {
+      await open({ layouts: [layout({ hasFrontImage: false })] });
+      expect(el().textContent).toContain('No picture of your cheque in this layout yet.');
+      await click(find('add-picture'));
+      expect(adjuster()).not.toBeNull();
+      expect(find<HTMLInputElement>('picture-file')).not.toBeNull();
+    });
+
+    it('does not ask for a picture when the layout has one', async () => {
+      await open();
+      expect(find('add-picture')).toBeNull();
+    });
+
+    it('shows the picture as soon as one is uploaded', async () => {
+      await open({ layouts: [layout({ hasFrontImage: false })] });
+      await click(find('add-picture'));
+      expect(el().querySelector('cl-adjust-layout img')).toBeNull();
+      adjuster().componentInstance.pictureChanged.emit('front');
+      await settle();
+      expect(el().querySelector('cl-adjust-layout img')!.getAttribute('src')).toContain('/api/layouts/1/image/front');
+      await click(find('close-adjust'));
+      expect(el().querySelector('.preview img')!.getAttribute('src')).toContain('/api/layouts/1/image/front');
+      expect(find('add-picture')).toBeNull();
+    });
+
+    it('asks before dropping moved details when a cheque on another layout is chosen', async () => {
+      const cheques = three();
+      cheques[1].layoutId = 2;
+      await open({ cheques, layouts: [layout(), layout({ id: 2, name: 'SBI', isDefault: false })] });
+      await click(find('adjust'));
+      await dragPayee();
+      expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+
+      const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      await click(entry(7));
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(entry(5)!.getAttribute('aria-current')).toBe('true');
+      expect(adjuster()).not.toBeNull();
+
+      ask.mockReturnValue(true);
+      await click(entry(7));
+      expect(entry(7)!.getAttribute('aria-current')).toBe('true');
+      expect(adjuster()).toBeNull();
+      expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+      ask.mockRestore();
+    });
+
+    it('keeps the adjustment open on another cheque of the same layout, so a long name can be checked', async () => {
+      await open();
+      await click(find('adjust'));
+      await dragPayee();
+      const ask = vi.spyOn(window, 'confirm');
+      await click(entry(7));
+      expect(ask).not.toHaveBeenCalled();
+      expect(adjuster()).not.toBeNull();
+      const manoj = Array.from(el().querySelectorAll<HTMLElement>('.item')).find((n) => n.textContent?.includes('Manoj'))!;
+      expect(manoj.style.getPropertyValue('--x')).toBe('32');
+      ask.mockRestore();
+    });
   });
 
   it('offers the back side for an RTGS cheque on a layout with one', async () => {

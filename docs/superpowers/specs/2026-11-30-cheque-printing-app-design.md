@@ -212,6 +212,16 @@ The print screen has the list of cheques on one side and the cheque preview on t
 
 Several unprinted cheques that use the same layout can be selected and printed in one job, one cheque per page, in cheque-number order (call).
 
+**Adjusting the position while printing** (owner's request, added 2 December 2026). The print screen has an "Adjust position" button, so the owner does not have to leave for the layout screen:
+
+- The selected cheque's own details are shown on the uploaded picture of the leaf, each with a handle. Dragging a handle, or pressing the arrow keys on it (0.5 mm a press), moves that detail. The date moves as one piece; its spacing and every field's size and style stay a matter for the layout screen.
+- A picture of the cheque can be uploaded or replaced here, with the same crop step as on the layout screen. When the layout has no picture, the print screen says so and offers to add one.
+- Arrows shift the whole print for a printer that lands a little off. This is the layout's fine adjustment (7.3): it moves what reaches paper, not what is drawn over the picture.
+- "Save positions" saves to the layout, so every cheque printed with that layout follows; there is no per-cheque position (call). Printing is held until the changes are saved or cancelled, so what is printed is always what is saved.
+- The moved positions stay on screen when another cheque of the same layout is selected, so a long name can be checked. Choosing a cheque on another layout, or leaving the screen, asks first when positions are unsaved.
+
+Approaches considered: a link to the layout screen (already there, and what the owner found too far away); positions per cheque (rejected: a leaf's boxes are the same for every cheque in the book, so a correction made once must hold for the next cheque); saving on every drag (rejected: an accidental drag would silently change every later print).
+
 What is printed:
 
 - **Payee:** the party name, wrapped in the account's start and end marks. Default `**Name**`.
