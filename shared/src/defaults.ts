@@ -39,10 +39,8 @@ const BACK: BackKey[] = ['benName', 'benAccountNo', 'benAccountType', 'benBank',
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function defaultFields(widthMm: number, heightMm: number): { front: FieldBox[]; back: FieldBox[] } {
-  const sx = widthMm / STANDARD_WIDTH_MM;
-  const sy = heightMm / STANDARD_HEIGHT_MM;
-  const box = (key: FrontKey | BackKey, x: number, y: number, w: number, h: number): FieldBox => ({
+function box(key: FrontKey | BackKey, x: number, y: number, w: number, h: number, sx = 1, sy = 1): FieldBox {
+  return {
     key,
     xMm: round2(x * sx),
     yMm: round2(y * sy),
@@ -53,10 +51,107 @@ export function defaultFields(widthMm: number, heightMm: number): { front: Field
     align: key === 'crossing' ? 'center' : 'left',
     enabled: true,
     rotationDeg: key === 'crossing' ? -30 : 0,
-  });
+  };
+}
+
+export function defaultFields(widthMm: number, heightMm: number): { front: FieldBox[]; back: FieldBox[] } {
+  const sx = widthMm / STANDARD_WIDTH_MM;
+  const sy = heightMm / STANDARD_HEIGHT_MM;
   return {
-    front: FRONT.map(([key, x, y, w, h]) => box(key, x, y, w, h)),
-    back: BACK.map((key, n) => box(key, 60, 10 + 10 * n, 120, 7)),
+    front: FRONT.map(([key, x, y, w, h]) => box(key, x, y, w, h, sx, sy)),
+    back: BACK.map((key, n) => box(key, 60, 10 + 10 * n, 120, 7, sx, sy)),
+  };
+}
+
+/** A starting point for a new layout: the standard positions, or those of one bank's leaf. */
+export interface ReadyLayout {
+  key: string;
+  /** Also the name a layout made from it gets unless the owner types another. */
+  name: string;
+  /** Where the positions come from, shown when it is chosen. */
+  note: string;
+  widthMm: number;
+  heightMm: number;
+  front: FieldBox[];
+}
+
+type Place = [x: number, y: number, w: number, h: number];
+
+/**
+ * Positions measured on sample leaves of each bank (202 x 92 mm), photographed or scanned, straightened and read
+ * against a millimetre grid. A field box sits so its text lands just above the printed line; the date boxes match the
+ * printed ones. Banks reprint their leaves now and then and photos are not exact, so each is good to about 2 mm.
+ */
+const BANKS: { key: string; name: string; front: Record<FrontKey, Place> }[] = [
+  {
+    key: 'sbi',
+    name: 'State Bank of India (SBI)',
+    front: {
+      payee: [20, 22.8, 125, 6],
+      dateFirst: [150.2, 10.4, 4.9, 4.6],
+      dateLast: [184.5, 10.4, 4.9, 4.6],
+      words1: [33, 30.5, 160, 6],
+      words2: [10, 38, 122, 6],
+      figures: [158, 36.2, 37, 6],
+      crossing: [75, 3, 35, 12],
+    },
+  },
+  {
+    key: 'hdfc',
+    name: 'HDFC Bank',
+    front: {
+      payee: [16, 16.3, 155, 6],
+      dateFirst: [150.2, 3.4, 5, 4.6],
+      dateLast: [186.6, 3.4, 5, 4.6],
+      words1: [22, 24.6, 170, 6],
+      words2: [9, 33.5, 118, 6],
+      figures: [160, 31.3, 34, 6],
+      crossing: [75, 3, 35, 12],
+    },
+  },
+  {
+    key: 'icici',
+    name: 'ICICI Bank',
+    front: {
+      payee: [15, 20, 150, 6],
+      dateFirst: [152, 6.6, 4.9, 4.6],
+      dateLast: [186.5, 6.6, 4.9, 4.6],
+      words1: [21, 28.7, 171, 6],
+      words2: [8, 37.7, 132, 6],
+      figures: [156, 34.3, 36, 6],
+      crossing: [75, 3, 35, 12],
+    },
+  },
+];
+
+export const READY_LAYOUTS: ReadyLayout[] = [
+  {
+    key: 'standard',
+    name: STANDARD_LAYOUT_NAME,
+    note: 'Common positions on a standard 202 × 92 mm leaf, to drag into place for any bank.',
+    widthMm: STANDARD_WIDTH_MM,
+    heightMm: STANDARD_HEIGHT_MM,
+    front: defaultFields(STANDARD_WIDTH_MM, STANDARD_HEIGHT_MM).front,
+  },
+  ...BANKS.map((bank) => ({
+    key: bank.key,
+    name: bank.name,
+    note: `Measured on a sample ${bank.name} leaf. Leaves differ a little between print runs, so do one test print on plain paper first.`,
+    widthMm: STANDARD_WIDTH_MM,
+    heightMm: STANDARD_HEIGHT_MM,
+    front: FRONT.map(([key]) => box(key, ...bank.front[key])),
+  })),
+];
+
+/** The fields a new layout made from a ready-made one starts with, or null for an unknown key. */
+export function readyLayoutFields(key: string): { widthMm: number; heightMm: number; front: FieldBox[]; back: FieldBox[] } | null {
+  const ready = READY_LAYOUTS.find((r) => r.key === key);
+  if (!ready) return null;
+  return {
+    widthMm: ready.widthMm,
+    heightMm: ready.heightMm,
+    front: ready.front.map((f) => ({ ...f })),
+    back: defaultFields(ready.widthMm, ready.heightMm).back,
   };
 }
 

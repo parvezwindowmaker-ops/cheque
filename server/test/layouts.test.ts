@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { STANDARD_LAYOUT_NAME, type Layout } from '@chequeleaf/shared';
+import { STANDARD_LAYOUT_NAME, defaultFields, readyLayoutFields, type Layout } from '@chequeleaf/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JPEG_TINY, PNG_1X1, authHeaders, fileUpload, makeApp, registerAndLogin, type Session } from './helpers.js';
@@ -45,6 +45,22 @@ describe('layouts', () => {
     });
     expect(l.front).toHaveLength(7);
     expect(l.back).toHaveLength(7);
+  });
+
+  it('starts a layout from a bank leaf when one is chosen', async () => {
+    const res = await call(a, 'POST', '/api/layouts', { name: 'SBI current', template: 'sbi' });
+    expect(res.statusCode).toBe(201);
+    const made: Layout = res.json();
+    const sbi = readyLayoutFields('sbi')!;
+    expect(made).toMatchObject({ name: 'SBI current', widthMm: 202, heightMm: 92, front: sbi.front, back: sbi.back });
+    expect(made.front).not.toEqual(defaultFields(202, 92).front);
+    // The positions are the layout's own from then on.
+    expect((await fetchOne(a, made.id)).front).toEqual(sbi.front);
+  });
+
+  it('refuses a ready-made layout it does not know', async () => {
+    const res = await call(a, 'POST', '/api/layouts', { name: 'X', template: 'no-such-bank' });
+    expect(res.statusCode).toBe(400);
   });
 
   it('makes a new layout the default when the account has no other', async () => {

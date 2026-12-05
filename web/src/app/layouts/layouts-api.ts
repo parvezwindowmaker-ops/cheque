@@ -17,8 +17,10 @@ export class LayoutsApi {
     return firstValueFrom(this.http.get<Layout>(`/api/layouts/${id}`));
   }
 
-  create(name: string): Promise<Layout> {
-    return firstValueFrom(this.http.post<Layout>('/api/layouts', { name }));
+  /** `template` is a ready-made layout to start from; without it the standard positions are used. */
+  create(name: string, template = 'standard'): Promise<Layout> {
+    const body = template === 'standard' ? { name } : { name, template };
+    return firstValueFrom(this.http.post<Layout>('/api/layouts', body));
   }
 
   save(layout: Layout): Promise<Layout> {

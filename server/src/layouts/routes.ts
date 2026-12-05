@@ -1,4 +1,4 @@
-import { FONTS, defaultFields, type FieldBox, type Layout } from '@chequeleaf/shared';
+import { FONTS, READY_LAYOUTS, defaultFields, readyLayoutFields, type FieldBox, type Layout } from '@chequeleaf/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { inTransaction } from '../db.js';
@@ -32,6 +32,8 @@ const createBody = z.object({
   name: z.string().trim().min(1).max(60),
   widthMm: z.number().min(50).max(400).optional(),
   heightMm: z.number().min(30).max(300).optional(),
+  /** A ready-made layout to start from, such as one bank's leaf. It brings its own leaf size. */
+  template: z.enum(READY_LAYOUTS.map((r) => r.key) as [string, ...string[]]).optional(),
 });
 const updateBody = z.object({
   name: z.string().trim().min(1).max(60),
@@ -89,9 +91,10 @@ export function registerLayoutRoutes(app: FastifyInstance): void {
 
   app.post('/api/layouts', async (request, reply) => {
     const body = parseBody(createBody, request);
-    const widthMm = body.widthMm ?? 202;
-    const heightMm = body.heightMm ?? 92;
-    const fields = defaultFields(widthMm, heightMm);
+    const ready = body.template ? readyLayoutFields(body.template) : null;
+    const widthMm = ready?.widthMm ?? body.widthMm ?? 202;
+    const heightMm = ready?.heightMm ?? body.heightMm ?? 92;
+    const fields = ready ?? defaultFields(widthMm, heightMm);
     const { n } = db.prepare('SELECT COUNT(*) AS n FROM layouts WHERE account_id = ?').get(request.accountId) as { n: number };
     const result = db.prepare(
       `INSERT INTO layouts (account_id, name, is_default, width_mm, height_mm, font, offset_x_mm, offset_y_mm, front, back, created_at)
