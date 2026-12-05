@@ -154,10 +154,10 @@ export class ChequeForm implements OnInit {
   protected readonly words = amountToWords;
 
   constructor() {
-    // Opening another cheque for editing refills the form.
+    // Opening another cheque for editing refills the form; switching to a new cheque empties it.
     effect(() => {
       const c = this.cheque();
-      untracked(() => (c ? this.fill(c) : undefined));
+      untracked(() => (c ? this.fill(c) : this.clear()));
     });
   }
 
@@ -183,6 +183,14 @@ export class ChequeForm implements OnInit {
       benIfsc: c.beneficiary.ifsc,
       benMobile: c.beneficiary.mobile,
     });
+    this.notice.set('');
+    this.error.set('');
+  }
+
+  /** A new cheque starts empty on today's date, like a freshly opened form. */
+  private clear(): void {
+    this.form.reset({ date: todayIso() });
+    this.parties.set([]);
     this.notice.set('');
     this.error.set('');
   }

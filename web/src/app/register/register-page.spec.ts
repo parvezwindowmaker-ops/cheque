@@ -63,6 +63,27 @@ describe('RegisterPage', () => {
     expect(el().textContent).toContain('Create a cheque layout');
   });
 
+  it('opens an empty form for a new cheque after editing another', async () => {
+    await open([cheque({})]);
+    const button = (text: string) =>
+      Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === text)!;
+    const box = (name: string) => el().querySelector<HTMLInputElement>(`[data-test="${name}"]`)!;
+    button('Edit').click();
+    await settle();
+    server.expectOne('/api/cheques/purposes').flush([]);
+    await settle();
+    expect(box('party').value).toBe('HP Power Pvt Ltd.');
+
+    button('New cheque').click();
+    await settle();
+    expect(el().querySelector('cl-cheque-form h2')!.textContent).toBe('New cheque');
+    expect(box('party').value).toBe('');
+    expect(box('amount').value).toBe('');
+    expect(box('cheque-no').value).toBe('');
+    expect(box('purpose').value).toBe('');
+    expect(box('date').value).toBe(todayIso());
+  });
+
   it('searches the register', async () => {
     await open([cheque({})]);
     const box = el().querySelector<HTMLInputElement>('[data-test="search"]')!;
