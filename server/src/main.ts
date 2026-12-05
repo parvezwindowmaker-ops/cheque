@@ -18,6 +18,9 @@ try {
   if (config.host !== '127.0.0.1' && config.host !== 'localhost') {
     console.log('Other machines on this network can reach it. Traffic is not encrypted.');
   }
+  if (config.clientIpHeader) {
+    console.log(`Behind a proxy: visitor addresses are read from the ${config.clientIpHeader} header.`);
+  }
 } catch (err) {
   console.error(err);
   process.exit(1);

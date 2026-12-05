@@ -60,6 +60,8 @@ export async function buildApp(opts: { config: Config; now?: () => number }): Pr
     reply.header('x-frame-options', 'DENY');
     reply.header('referrer-policy', 'no-referrer');
     reply.header('content-security-policy', contentPolicy);
+    // Over HTTPS the browser is told to keep using HTTPS for this address.
+    if (opts.config.https) reply.header('strict-transport-security', 'max-age=31536000');
   });
 
   const webDir = opts.config.webDir ? resolve(opts.config.webDir) : null;

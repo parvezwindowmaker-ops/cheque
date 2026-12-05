@@ -3,20 +3,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import type { Config } from '../src/config.js';
 
 export interface Session {
   cookie: string;
   csrf: string;
 }
 
-export async function makeApp(opts: { now?: () => number; webDir?: string | null } = {}): Promise<{
+export async function makeApp(opts: { now?: () => number; webDir?: string | null; config?: Partial<Config> } = {}): Promise<{
   app: FastifyInstance;
   dataDir: string;
   close(): Promise<void>;
 }> {
   const dataDir = mkdtempSync(join(tmpdir(), 'chequeleaf-test-'));
   const app = await buildApp({
-    config: { port: 0, host: '127.0.0.1', dataDir, webDir: opts.webDir ?? null },
+    config: {
+      port: 0, host: '127.0.0.1', dataDir, webDir: opts.webDir ?? null, clientIpHeader: null, https: false,
+      ...opts.config,
+    },
     now: opts.now,
   });
   return {

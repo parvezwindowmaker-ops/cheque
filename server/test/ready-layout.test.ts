@@ -49,7 +49,7 @@ describe('the ready-made layout', () => {
     await app.close();
 
     // The app is started again on the same data.
-    const again = await buildApp({ config: { port: 0, host: '127.0.0.1', dataDir, webDir: null } });
+    const again = await buildApp({ config: { port: 0, host: '127.0.0.1', dataDir, webDir: null, clientIpHeader: null, https: false } });
     cleanups.push(async () => { await again.close(); rmSync(dataDir, { recursive: true, force: true }); });
     const list: Layout[] = (await again.inject({ method: 'GET', url: '/api/layouts', headers: authHeaders(s) })).json();
     expect(list).toEqual([]);
@@ -57,7 +57,7 @@ describe('the ready-made layout', () => {
 
   describe('for a database made before ready-made layouts existed', () => {
     async function loginTo(dataDir: string, username: string) {
-      const app = await buildApp({ config: { port: 0, host: '127.0.0.1', dataDir, webDir: null } });
+      const app = await buildApp({ config: { port: 0, host: '127.0.0.1', dataDir, webDir: null, clientIpHeader: null, https: false } });
       cleanups.push(async () => { await app.close(); rmSync(dataDir, { recursive: true, force: true }); });
       const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { username, password: PASSWORD } });
       expect(res.statusCode).toBe(200);

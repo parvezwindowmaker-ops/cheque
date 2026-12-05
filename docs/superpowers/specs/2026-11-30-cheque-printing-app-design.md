@@ -281,6 +281,7 @@ Both can be printed from the browser.
 - Repeated failed logins for a username are slowed down: after 5 failures, a 1-minute wait (call). Failures are counted per username and computer, so guesses on one computer cannot lock the owner out on another. (Changed 5 December 2026.)
 - Requests that change data are protected against cross-site forgery.
 - The server listens on the local machine only by default. A setting opens it to the office network.
+- It can also run in Docker on a server, reached from the internet over HTTPS through a Cloudflare tunnel. There the visitor's address comes from Cloudflare's header, the login cookie is sent over HTTPS only, and every account, the first included, is created on the server itself (through an SSH tunnel). (Added 5 December 2026.)
 - Picture uploads: only JPEG and PNG are accepted, checked by content and not by file name; size capped at 10 MB; stored under a generated name outside the folder that serves the screens; served only to the owning account.
 - List uploads: only `.xlsx` and CSV, capped at 5 MB and 5,000 rows, read on the server as data only (formulas and macros are never run) and not kept after the rows are saved.
 - All database access uses parameterised queries. All input is validated on the server.

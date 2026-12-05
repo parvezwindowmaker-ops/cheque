@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { inTransaction } from '../db.js';
 import { HttpError, parseBody } from '../http.js';
 import { insertStandardLayout } from '../layouts/seed.js';
-import { isLocalAddress } from './local.js';
+import { clientIp, isLocalAddress } from './local.js';
 import { clearFailures, lockedForSeconds, recordFailure } from './lockout.js';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './password.js';
 import { SESSION_COOKIE, createSession, deleteOtherSessions, deleteSession } from './sessions.js';
@@ -22,8 +22,8 @@ type AccountRow = { id: number; business_name: string; username: string; passwor
 
 const publicAccount = (row: AccountRow) => ({ id: row.id, businessName: row.business_name, username: row.username });
 
-function setSessionCookie(reply: FastifyReply, token: string): void {
-  reply.setCookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'strict', path: '/' });
+function setSessionCookie(reply: FastifyReply, token: string, secure: boolean): void {
+  reply.setCookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'strict', path: '/', secure });
 }
 
 export function registerAuthRoutes(app: FastifyInstance): void {
@@ -32,9 +32,12 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   const byUsername = (username: string) =>
     db.prepare('SELECT * FROM accounts WHERE username = ?').get(username) as AccountRow | undefined;
   const accountCount = () => (db.prepare('SELECT COUNT(*) AS n FROM accounts').get() as { n: number }).n;
-  // The first account can be made from any computer, since someone has to start. After that, only the computer
-  // ChequeLeaf runs on can add accounts, so nobody else on the office network can sign up.
-  const canRegister = (ip: string) => accountCount() === 0 || isLocalAddress(ip);
+  // On an office network the first account can be made from any computer, since someone has to start. After that,
+  // only the computer ChequeLeaf runs on can add accounts, so nobody else on the network can sign up. Behind a proxy
+  // ChequeLeaf may be open to the whole internet, so there even the first account is made on the server computer.
+  const canRegister = (ip: string) =>
+    isLocalAddress(ip) || (accountCount() === 0 && app.config.clientIpHeader === null);
+  const secure = app.config.https;
 
   app.get('/api/auth/state', async (request) => {
     const row = request.session ? byId(request.session.accountId) : undefined;
@@ -42,13 +45,13 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       hasAccounts: accountCount() > 0,
       account: row ? publicAccount(row) : null,
       csrfToken: row && request.session ? request.session.csrf : null,
-      canRegister: canRegister(request.ip),
+      canRegister: canRegister(clientIp(request)),
     };
   });
 
   app.post('/api/auth/register', async (request, reply) => {
     const body = parseBody(registerBody, request);
-    if (!canRegister(request.ip)) {
+    if (!canRegister(clientIp(request))) {
       throw new HttpError(403, 'register_local_only',
         'New accounts can be created only on the computer ChequeLeaf runs on. Open it there through localhost.');
     }
@@ -65,13 +68,14 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     });
     const account = byId(accountId)!;
     const session = createSession(db, account.id, app.now());
-    setSessionCookie(reply, session.token);
+    setSessionCookie(reply, session.token, secure);
     return reply.code(201).send({ account: publicAccount(account), csrfToken: session.csrf });
   });
 
   app.post('/api/auth/login', async (request, reply) => {
     const body = parseBody(loginBody, request);
-    const wait = lockedForSeconds(db, body.username, request.ip, app.now());
+    const ip = clientIp(request);
+    const wait = lockedForSeconds(db, body.username, ip, app.now());
     if (wait > 0) {
       throw new HttpError(429, 'locked', `Too many wrong attempts. Try again in ${wait} seconds.`, {
         'retry-after': String(wait),
@@ -79,19 +83,19 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     }
     // The attempt is counted before the slow password check, so attempts sent at the same moment
     // cannot all slip past the lock. A correct password wipes the count below.
-    recordFailure(db, body.username, request.ip, app.now());
+    recordFailure(db, body.username, ip, app.now());
     const account = byUsername(body.username);
     const ok = await verifyPassword(body.password, account?.password_hash ?? DUMMY_HASH);
     if (!account || !ok) throw new HttpError(401, 'bad_login', 'Wrong username or password');
-    clearFailures(db, body.username, request.ip);
+    clearFailures(db, body.username, ip);
     const session = createSession(db, account.id, app.now());
-    setSessionCookie(reply, session.token);
+    setSessionCookie(reply, session.token, secure);
     return { account: publicAccount(account), csrfToken: session.csrf };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
     if (request.session) deleteSession(db, request.session.tokenHash);
-    reply.clearCookie(SESSION_COOKIE, { path: '/' });
+    reply.clearCookie(SESSION_COOKIE, { path: '/', secure });
     return { ok: true };
   });
 

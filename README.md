@@ -72,14 +72,26 @@ These are environment variables, set before `npm start`:
 | `CHEQUELEAF_PORT` | `4300` | The port the app listens on |
 | `CHEQUELEAF_HOST` | `127.0.0.1` | `127.0.0.1` keeps the app on this computer. `0.0.0.0` lets other computers on the office network open it |
 | `CHEQUELEAF_DATA` | `./data` | Where the database and pictures are kept |
+| `CHEQUELEAF_CLIENT_IP_HEADER` | none | Behind a proxy, the header holding the visitor's address (`cf-connecting-ip` for a Cloudflare tunnel). Also means every account, the first included, is made on the server itself |
+| `CHEQUELEAF_HTTPS` | off | `1` when people reach ChequeLeaf over HTTPS, so the login cookie travels encrypted only |
 
 Opening the app to the network (`CHEQUELEAF_HOST=0.0.0.0`) sends logins and data over the network unencrypted. Do it only on a network you trust, and never expose it to the internet as it is.
+
+## Running it on a server with a domain
+
+To reach ChequeLeaf from anywhere over HTTPS, run it in Docker on a server that has a Cloudflare tunnel (cloudflared):
+
+1. Copy this folder to the server and run `docker compose up -d --build` there. `compose.yaml` keeps the app on the server's `127.0.0.1:4300`, reads visitor addresses from Cloudflare, marks the cookie HTTPS-only and keeps the data in `./data` next to it.
+2. Create your account before the domain goes live. From your own computer open an SSH tunnel, `ssh -L 4300:127.0.0.1:4300 <server>`, and go to `http://localhost:4300`. Accounts can be created only this way: visitors through the domain can only log in.
+3. In Cloudflare, add a public hostname to the tunnel (for example `cheque.example.com`) pointing to `http://localhost:4300`.
+
+To update, copy the new code over the old (keep `data`) and run `docker compose up -d --build` again. To back up, run `docker compose stop`, copy `data`, then `docker compose start`.
 
 ## Security, in short
 
 - Every screen needs a login. Passwords are stored only as salted scrypt hashes.
 - Five wrong passwords lock a username for one minute on the computer they were typed on, so guesses made on another computer cannot lock you out. A session ends after 12 idle hours.
-- Once the first account exists, further accounts can be created only on the computer ChequeLeaf runs on (open it there through `localhost`), never from another computer on the network.
+- Once the first account exists, further accounts can be created only on the computer ChequeLeaf runs on (open it there through `localhost`), never from another computer on the network. Behind a proxy on the internet this holds for the first account too.
 - Each account sees only its own layouts, cheques and pictures.
 - Uploaded pictures must really be JPEG or PNG (the content is checked, not the file name) and are limited to 10 MB.
 - Uploaded lists are read as data only; formulas and macros are never run, and the file is not kept.

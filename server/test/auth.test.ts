@@ -41,6 +41,8 @@ describe('accounts and login', () => {
     const setCookie = String(res.headers['set-cookie']);
     expect(setCookie).toMatch(/cl_session=.+HttpOnly/);
     expect(setCookie).toMatch(/SameSite=Strict/);
+    expect(setCookie).not.toMatch(/Secure/);
+    expect(res.headers['strict-transport-security']).toBeUndefined();
     const s = await state(cookieFrom(res.headers['set-cookie']));
     expect(s.hasAccounts).toBe(true);
     expect(s.account).toMatchObject({ username: 'owner', businessName: 'Acme' });
@@ -126,6 +128,49 @@ describe('opened to the office network', () => {
   it('knows which addresses are this computer', () => {
     for (const ip of ['127.0.0.1', '127.1.2.3', '::1', '::ffff:127.0.0.1']) expect(isLocalAddress(ip)).toBe(true);
     for (const ip of [OFFICE_PC, '::ffff:192.168.1.20', 'fe80::1', '']) expect(isLocalAddress(ip)).toBe(false);
+  });
+});
+
+describe('behind a Cloudflare tunnel', () => {
+  // Every request reaches ChequeLeaf from cloudflared on the same computer, so the visitor's address comes from the
+  // header Cloudflare sets. A request without it came another way, such as an SSH tunnel to the server.
+  beforeEach(async () => {
+    await close();
+    const made = await makeApp({ now: () => clock, config: { clientIpHeader: 'cf-connecting-ip', https: true } });
+    app = made.app;
+    close = made.close;
+  });
+
+  const VISITOR = '203.0.113.7';
+  const viaTunnel = (from: string) => ({ remoteAddress: '127.0.0.1', headers: { 'cf-connecting-ip': from } });
+  const tunnelRegister = (username: string, from = VISITOR) => app.inject({
+    method: 'POST', url: '/api/auth/register', ...viaTunnel(from),
+    payload: { businessName: `${username} traders`, username, password: PASSWORD },
+  });
+  const tunnelLogin = (password: string, from: string) =>
+    app.inject({ method: 'POST', url: '/api/auth/login', ...viaTunnel(from), payload: { username: 'owner', password } });
+
+  it('makes even the first account only on the server computer', async () => {
+    const seen = (await app.inject({ method: 'GET', url: '/api/auth/state', ...viaTunnel(VISITOR) })).json();
+    expect(seen.canRegister).toBe(false);
+    const refused = await tunnelRegister('intruder');
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().error.code).toBe('register_local_only');
+    expect((await state()).canRegister).toBe(true);
+    expect((await register('owner')).statusCode).toBe(201);
+  });
+
+  it('locks a username only for the visitor who guessed wrong', async () => {
+    await registerAndLogin(app, 'owner');
+    for (let n = 0; n < 5; n++) expect((await tunnelLogin('wrong-password', VISITOR)).statusCode).toBe(401);
+    expect((await tunnelLogin(PASSWORD, VISITOR)).statusCode).toBe(429);
+    expect((await tunnelLogin(PASSWORD, '198.51.100.4')).statusCode).toBe(200);
+  });
+
+  it('sends the login cookie over HTTPS only', async () => {
+    const res = await register('owner');
+    expect(String(res.headers['set-cookie'])).toMatch(/Secure/);
+    expect(res.headers['strict-transport-security']).toBe('max-age=31536000');
   });
 });
 

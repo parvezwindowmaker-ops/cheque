@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.angular
+data
+docs
+.git
+.superpowers
+*.log
+compose.yaml
+Dockerfile
+.dockerignore

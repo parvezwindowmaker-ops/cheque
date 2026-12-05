@@ -14,6 +14,11 @@ import { Account, SessionStore } from '../core/session-store';
     <div class="entry">
       <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
         <div class="brand">ChequeLeaf <small>Create your account</small></div>
+        @if (!store.canRegister()) {
+          <div class="notice" role="status">
+            New accounts can be created only on the computer ChequeLeaf runs on. Open it there through localhost.
+          </div>
+        }
         @if (error()) { <div class="notice notice-error" role="alert">{{ error() }}</div> }
         <label class="field"><span>Business name</span>
           <input type="text" formControlName="businessName" autocomplete="organization" />
@@ -26,7 +31,7 @@ import { Account, SessionStore } from '../core/session-store';
           <input type="password" formControlName="password" autocomplete="new-password" />
           <span class="hint">At least 8 characters.</span>
         </label>
-        <button class="btn btn-primary" type="submit" [disabled]="form.invalid || busy()">Create account</button>
+        <button class="btn btn-primary" type="submit" [disabled]="form.invalid || busy() || !store.canRegister()">Create account</button>
         @if (store.hasAccounts()) { <a routerLink="/login">Back to log in</a> }
       </form>
     </div>

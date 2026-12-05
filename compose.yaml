@@ -1,0 +1,27 @@
+# ChequeLeaf on a server, reached from the internet through a Cloudflare tunnel.
+#
+#   docker compose up -d --build
+#
+# The container shares the server's network and listens on 127.0.0.1:4300 only, so nothing outside the server can
+# reach it except through cloudflared running on the same server. Point the tunnel's public hostname at
+# http://localhost:4300. The database and pictures are kept in ./data next to this file.
+#
+# Every account, the first one included, is made on the server itself: open an SSH tunnel
+# (ssh -L 4300:127.0.0.1:4300 <server>) and go to http://localhost:4300 in a browser on your own computer.
+
+services:
+  chequeleaf:
+    build: .
+    image: chequeleaf:latest
+    container_name: chequeleaf
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      CHEQUELEAF_HOST: 127.0.0.1
+      CHEQUELEAF_PORT: "4300"
+      # Cloudflare passes on the visitor's address in this header.
+      CHEQUELEAF_CLIENT_IP_HEADER: cf-connecting-ip
+      # Visitors arrive over HTTPS, so the login cookie is marked to travel encrypted only.
+      CHEQUELEAF_HTTPS: "1"
+    volumes:
+      - ./data:/data
