@@ -137,7 +137,7 @@ const WARNINGS: Record<PrintWarning, string> = {
         <div class="row actions">
           <button class="btn btn-primary" type="button" data-test="print" [disabled]="!canPrint()" (click)="printOne('front')">Print</button>
           @if (backAllowed()) {
-            <button class="btn" type="button" data-test="print-back" [disabled]="adjusting()" (click)="printOne('back')">Print back</button>
+            <button class="btn" type="button" data-test="print-back" [disabled]="!canPrintBackNow()" (click)="printOne('back')">Print back</button>
           }
           <button class="btn" type="button" data-test="print-selected" [disabled]="!!batchProblem() || ticked().size === 0 || adjusting()" (click)="printBatch()">
             Print selected ({{ ticked().size }})
@@ -238,6 +238,11 @@ export class PrintScreen implements OnInit {
     const c = this.selected();
     const l = this.layout();
     return !!c && !!l && c.status !== 'cancelled' && !this.build(c, l, 'front').blocked && !this.busy() && !this.adjusting();
+  });
+  /** The back carries the beneficiary's details, so a cancelled cheque's back is not printed either. */
+  protected readonly canPrintBackNow = computed(() => {
+    const c = this.selected();
+    return this.backAllowed() && !!c && c.status !== 'cancelled' && !this.busy() && !this.adjusting();
   });
   /** Why the ticked cheques cannot be printed together, or '' when they can. */
   protected readonly batchProblem = computed(() => {
@@ -381,7 +386,7 @@ export class PrintScreen implements OnInit {
   protected async printOne(side: Side): Promise<void> {
     const c = this.selected();
     const l = this.layout();
-    if (!c || !l || this.adjusting() || (side === 'front' && !this.canPrint())) return;
+    if (!c || !l || !(side === 'front' ? this.canPrint() : this.canPrintBackNow())) return;
     await this.printer.print([this.page(c, l, side)]);
     // The back carries no status of its own; only the front is confirmed.
     if (side === 'front') this.asking.set([c.id]);

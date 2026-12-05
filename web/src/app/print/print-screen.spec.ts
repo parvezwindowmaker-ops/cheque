@@ -309,4 +309,14 @@ describe('PrintScreen', () => {
     expect(printed[0][0].items.map((i) => i.key)).toContain('benIfsc');
     expect(find('yes')).toBeNull();
   });
+
+  it('will not print the back of a cancelled cheque', async () => {
+    const beneficiary = { name: 'HP Power', accountNo: '501', accountType: 'Current' as const, bankName: 'HDFC', ifsc: 'HDFC0001234', mobile: '' };
+    await open({
+      cheques: [cheque({ id: 5, isRtgs: true, beneficiary, status: 'cancelled' })], layouts: [layout({ hasBackImage: true })],
+    });
+    expect(find('print-back')!.disabled).toBe(true);
+    await click(find('print-back'));
+    expect(printed).toHaveLength(0);
+  });
 });

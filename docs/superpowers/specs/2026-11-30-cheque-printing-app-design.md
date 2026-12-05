@@ -86,7 +86,7 @@ These would make the product a failure even if it technically works:
 - On first start there are no accounts. The app shows a "create your account" screen: business name, username, password.
 - After that, the login screen. A session lasts until logout or 12 hours of inactivity (call).
 - A logged-in user can change their password by entering the old one.
-- Creating further accounts is allowed from the login screen for now (call). Each account is a separate business with its own data.
+- Creating further accounts is allowed from the login screen for now (call). Each account is a separate business with its own data. Once the first account exists, further accounts can be created only on the computer the app runs on, not from other computers on the office network. (Changed 5 December 2026.)
 
 ### 7.2 Cheque layouts
 
@@ -226,7 +226,7 @@ What is printed:
 
 - **Payee:** the party name, wrapped in the account's start and end marks. Default `**Name**`.
 - **Date:** eight digits, one per box.
-- **Amount in words:** see 7.8. If it does not fit in line 1 at the chosen font size, it breaks at a word boundary and continues on line 2. If it does not fit in both lines, the preview shows a warning and printing is blocked until the font size is reduced.
+- **Amount in words:** see 7.8. If it does not fit in line 1 at the chosen font size, it breaks at a word boundary and continues on line 2. If it does not fit in both lines, the preview shows a warning and printing is blocked until the font size is reduced. With line 1 switched off, line 2 alone carries all the words, with the same warning and block when they do not fit. (Added 5 December 2026.)
 - **Amount in figures:** see 7.8.
 - **Crossing:** only when the cheque's crossing is "A/c Payee".
 - **RTGS/NEFT cheque:** the payee line prints the account's "self" text (default "Yourself") instead of the party name, and the back side carries the beneficiary's details.
@@ -278,7 +278,7 @@ Both can be printed from the browser.
 - **One account = one business** (call). Every layout, party, cheque and setting belongs to an account, and every request is checked against the logged-in account. This costs little now and is what an online, licensed version will need. Several staff sharing one business is left for later.
 - Passwords are stored hashed with a slow, salted algorithm. Minimum length 8.
 - Login uses a session cookie that scripts cannot read, sent only to this site. Sessions are stored on the server and removed on logout.
-- Repeated failed logins for a username are slowed down: after 5 failures, a 1-minute wait (call).
+- Repeated failed logins for a username are slowed down: after 5 failures, a 1-minute wait (call). Failures are counted per username and computer, so guesses on one computer cannot lock the owner out on another. (Changed 5 December 2026.)
 - Requests that change data are protected against cross-site forgery.
 - The server listens on the local machine only by default. A setting opens it to the office network.
 - Picture uploads: only JPEG and PNG are accepted, checked by content and not by file name; size capped at 10 MB; stored under a generated name outside the folder that serves the screens; served only to the owning account.

@@ -14,6 +14,8 @@ export interface SessionInfo {
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export function createSession(db: DatabaseSync, accountId: number, now: number): { token: string; csrf: string } {
+  // Sessions left idle past the limit can never be used again. Clearing them here keeps the table small.
+  db.prepare('DELETE FROM sessions WHERE last_seen < ?').run(now - IDLE_LIMIT_MS);
   const token = randomBytes(32).toString('hex');
   const csrf = randomBytes(32).toString('hex');
   db.prepare('INSERT INTO sessions (token_hash, csrf, account_id, last_seen) VALUES (?, ?, ?, ?)')

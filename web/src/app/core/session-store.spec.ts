@@ -25,6 +25,14 @@ describe('SessionStore', () => {
     expect(store.loaded()).toBe(true);
   });
 
+  it('learns whether this computer may create accounts', async () => {
+    expect(store.canRegister()).toBe(true);
+    const loading = store.load();
+    server.expectOne('/api/auth/state').flush({ hasAccounts: true, account: null, csrfToken: null, canRegister: false });
+    await loading;
+    expect(store.canRegister()).toBe(false);
+  });
+
   it('forgets the account when cleared', () => {
     store.setLoggedIn({ id: 1, businessName: 'Acme', username: 'owner' }, 'abc');
     store.clear();

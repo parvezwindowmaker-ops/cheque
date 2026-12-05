@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { inTransaction } from '../db.js';
 import { HttpError, parseBody } from '../http.js';
 import { insertStandardLayout } from '../layouts/seed.js';
+import { isLocalAddress } from './local.js';
 import { clearFailures, lockedForSeconds, recordFailure } from './lockout.js';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './password.js';
 import { SESSION_COOKIE, createSession, deleteOtherSessions, deleteSession } from './sessions.js';
@@ -30,19 +31,27 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   const byId = (id: number) => db.prepare('SELECT * FROM accounts WHERE id = ?').get(id) as AccountRow | undefined;
   const byUsername = (username: string) =>
     db.prepare('SELECT * FROM accounts WHERE username = ?').get(username) as AccountRow | undefined;
+  const accountCount = () => (db.prepare('SELECT COUNT(*) AS n FROM accounts').get() as { n: number }).n;
+  // The first account can be made from any computer, since someone has to start. After that, only the computer
+  // ChequeLeaf runs on can add accounts, so nobody else on the office network can sign up.
+  const canRegister = (ip: string) => accountCount() === 0 || isLocalAddress(ip);
 
   app.get('/api/auth/state', async (request) => {
-    const { n } = db.prepare('SELECT COUNT(*) AS n FROM accounts').get() as { n: number };
     const row = request.session ? byId(request.session.accountId) : undefined;
     return {
-      hasAccounts: n > 0,
+      hasAccounts: accountCount() > 0,
       account: row ? publicAccount(row) : null,
       csrfToken: row && request.session ? request.session.csrf : null,
+      canRegister: canRegister(request.ip),
     };
   });
 
   app.post('/api/auth/register', async (request, reply) => {
     const body = parseBody(registerBody, request);
+    if (!canRegister(request.ip)) {
+      throw new HttpError(403, 'register_local_only',
+        'New accounts can be created only on the computer ChequeLeaf runs on. Open it there through localhost.');
+    }
     if (byUsername(body.username)) throw new HttpError(409, 'username_taken', 'That username is already in use');
     const hash = await hashPassword(body.password);
     // The account and its ready-made cheque layout are made together, so no account ever starts without a layout.
@@ -62,7 +71,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
 
   app.post('/api/auth/login', async (request, reply) => {
     const body = parseBody(loginBody, request);
-    const wait = lockedForSeconds(db, body.username, app.now());
+    const wait = lockedForSeconds(db, body.username, request.ip, app.now());
     if (wait > 0) {
       throw new HttpError(429, 'locked', `Too many wrong attempts. Try again in ${wait} seconds.`, {
         'retry-after': String(wait),
@@ -70,11 +79,11 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     }
     // The attempt is counted before the slow password check, so attempts sent at the same moment
     // cannot all slip past the lock. A correct password wipes the count below.
-    recordFailure(db, body.username, app.now());
+    recordFailure(db, body.username, request.ip, app.now());
     const account = byUsername(body.username);
     const ok = await verifyPassword(body.password, account?.password_hash ?? DUMMY_HASH);
     if (!account || !ok) throw new HttpError(401, 'bad_login', 'Wrong username or password');
-    clearFailures(db, body.username);
+    clearFailures(db, body.username, request.ip);
     const session = createSession(db, account.id, app.now());
     setSessionCookie(reply, session.token);
     return { account: publicAccount(account), csrfToken: session.csrf };

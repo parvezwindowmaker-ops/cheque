@@ -75,7 +75,7 @@ export function registerChequeRoutes(app: FastifyInstance): void {
 
   app.post('/api/cheques', async (request, reply) => {
     const input: ChequeInput = parseBody(chequeInputSchema, request);
-    const cheque = inTransaction(db, () => insertCheque(db, request.accountId, input, null));
+    const cheque = inTransaction(db, () => insertCheque(db, request.accountId, input, null, app.now()));
     return reply.code(201).send({ cheque, duplicateChequeNo: isDuplicate(request.accountId, cheque.chequeNo, cheque.id) });
   });
 

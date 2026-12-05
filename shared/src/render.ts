@@ -117,19 +117,21 @@ export function buildPrintItems(input: {
 
   const words1 = field('words1');
   const words2 = field('words2');
-  if (on(words1)) {
+  // The amount in words starts on line 1. With line 1 switched off, line 2 alone carries all of it.
+  const first = on(words1) ? words1 : on(words2) ? words2 : null;
+  if (first) {
     const full = cased(settings.wordsStart + amountToWords(cheque.amountPaise) + settings.wordsEnd);
-    const second = on(words2) ? words2 : null;
-    const split = breakWords(full, words1.wMm, second ? second.wMm : null, (s) => width(s, words1));
+    const second = first === words1 && on(words2) ? words2 : null;
+    const split = breakWords(full, first.wMm, second ? second.wMm : null, (s) => width(s, first));
     // Line 2 may use its own font size, so its fit is measured with its own field.
     const fits = split.line2 === ''
       ? split.fits
-      : second !== null && width(split.line1, words1) <= words1.wMm && width(split.line2, second) <= second.wMm;
+      : second !== null && width(split.line1, first) <= first.wMm && width(split.line2, second) <= second.wMm;
     if (!fits) {
       warnings.push('words_overflow');
       blocked = true;
     }
-    add(words1, split.line1);
+    add(first, split.line1);
     if (second && split.line2 !== '') add(second, split.line2);
   }
 

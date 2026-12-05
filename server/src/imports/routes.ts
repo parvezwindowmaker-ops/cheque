@@ -52,7 +52,7 @@ export function registerImportRoutes(app: FastifyInstance): void {
       const result = db.prepare('INSERT INTO imports (account_id, file_name, created_at, row_count) VALUES (?, ?, ?, ?)')
         .run(request.accountId, baseName(body.fileName), new Date(app.now()).toISOString(), body.rows.length);
       const id = Number(result.lastInsertRowid);
-      for (const row of body.rows) insertCheque(db, request.accountId, { ...row, layoutId: body.layoutId }, id);
+      for (const row of body.rows) insertCheque(db, request.accountId, { ...row, layoutId: body.layoutId }, id, app.now());
       return id;
     });
     return reply.code(201).send({ importId, added: body.rows.length });

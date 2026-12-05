@@ -83,6 +83,16 @@ export const migrations: (string | ((db: DatabaseSync) => void))[] = [
    CREATE INDEX cheques_import ON cheques(import_id);`,
   // Accounts made before ready-made layouts existed get the standard cheque layout, once. New accounts get theirs on sign-up.
   (db) => seedStandardLayouts(db, Date.now()),
+  // Wrong passwords are counted per username and computer, so guessing on one computer cannot lock the owner out
+  // on another. Counts in progress when this runs are dropped; at worst a lock ends early, once.
+  `DROP TABLE login_failures;
+   CREATE TABLE login_failures (
+     username TEXT NOT NULL COLLATE NOCASE,
+     ip TEXT NOT NULL,
+     count INTEGER NOT NULL,
+     last_failure INTEGER NOT NULL,
+     PRIMARY KEY (username, ip)
+   );`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

@@ -108,6 +108,19 @@ describe('buildPrintItems, front', () => {
     expect(get(r, 'words2')).toBeUndefined();
   });
 
+  it('prints all the words on line 2 when line 1 is switched off', () => {
+    const r = build({ layout: makeLayout((f) => { f.words1.enabled = false; f.words2.wMm = 120; }) });
+    expect(get(r, 'words1')).toBeUndefined();
+    expect(get(r, 'words2')?.text).toBe('**Ten Lakh Fifty Four Thousand Nine Hundred Eight Only/-');
+    expect(r.blocked).toBe(false);
+  });
+
+  it('blocks printing when line 1 is off and line 2 alone is too short for the words', () => {
+    const r = build({ layout: makeLayout((f) => { f.words1.enabled = false; }) });
+    expect(r.warnings).toContain('words_overflow');
+    expect(r.blocked).toBe(true);
+  });
+
   it('warns about a long payee without blocking', () => {
     const r = build({ cheque: makeCheque({ partyName: 'A'.repeat(120) }) });
     expect(r.warnings).toContain('payee_overflow');

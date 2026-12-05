@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { isLocalAddress } from '../src/auth/local.js';
 import { PASSWORD, authHeaders, cookieFrom, makeApp, registerAndLogin } from './helpers.js';
 
 let app: FastifyInstance;
@@ -14,15 +15,21 @@ beforeEach(async () => {
 });
 afterEach(() => close());
 
-const state = async (cookie?: string) =>
-  (await app.inject({ method: 'GET', url: '/api/auth/state', headers: cookie ? { cookie } : {} })).json();
-const login = (username: string, password: string) =>
-  app.inject({ method: 'POST', url: '/api/auth/login', payload: { username, password } });
+const state = async (cookie?: string, remoteAddress?: string) =>
+  (await app.inject({ method: 'GET', url: '/api/auth/state', headers: cookie ? { cookie } : {}, remoteAddress })).json();
+const login = (username: string, password: string, remoteAddress?: string) =>
+  app.inject({ method: 'POST', url: '/api/auth/login', payload: { username, password }, remoteAddress });
+const register = (username: string, remoteAddress?: string) => app.inject({
+  method: 'POST', url: '/api/auth/register', payload: { businessName: `${username} traders`, username, password: PASSWORD },
+  remoteAddress,
+});
+/** Another computer on the office network. */
+const OFFICE_PC = '192.168.1.20';
 const HOUR = 3_600_000;
 
 describe('accounts and login', () => {
   it('starts with no accounts', async () => {
-    expect(await state()).toEqual({ hasAccounts: false, account: null, csrfToken: null });
+    expect(await state()).toEqual({ hasAccounts: false, account: null, csrfToken: null, canRegister: true });
   });
 
   it('registers an account and logs it in', async () => {
@@ -91,6 +98,37 @@ describe('accounts and login', () => {
   });
 });
 
+describe('opened to the office network', () => {
+  it('lets the first account be made from any computer', async () => {
+    expect((await state(undefined, OFFICE_PC)).canRegister).toBe(true);
+    expect((await register('owner', OFFICE_PC)).statusCode).toBe(201);
+  });
+
+  it('makes further accounts only on the computer ChequeLeaf runs on', async () => {
+    await registerAndLogin(app, 'owner');
+    expect((await state(undefined, OFFICE_PC)).canRegister).toBe(false);
+    const refused = await register('second', OFFICE_PC);
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().error.code).toBe('register_local_only');
+    expect((await state()).canRegister).toBe(true);
+    expect((await register('second')).statusCode).toBe(201);
+  });
+
+  it('locks a username only on the computer the wrong passwords came from', async () => {
+    await registerAndLogin(app, 'owner');
+    for (let n = 0; n < 5; n++) expect((await login('owner', 'wrong-password', OFFICE_PC)).statusCode).toBe(401);
+    expect((await login('owner', PASSWORD, OFFICE_PC)).statusCode).toBe(429);
+    expect((await login('owner', PASSWORD)).statusCode).toBe(200);
+    // A good login elsewhere does not lift the lock where the guessing happened.
+    expect((await login('owner', PASSWORD, OFFICE_PC)).statusCode).toBe(429);
+  });
+
+  it('knows which addresses are this computer', () => {
+    for (const ip of ['127.0.0.1', '127.1.2.3', '::1', '::ffff:127.0.0.1']) expect(isLocalAddress(ip)).toBe(true);
+    for (const ip of [OFFICE_PC, '::ffff:192.168.1.20', 'fe80::1', '']) expect(isLocalAddress(ip)).toBe(false);
+  });
+});
+
 describe('request guards', () => {
   it('refuses a guarded route without a session', async () => {
     const res = await app.inject({
@@ -148,6 +186,15 @@ describe('request guards', () => {
     expect((await state(session.cookie)).account).not.toBeNull();
     clock += 12 * HOUR - 1000;
     expect((await state(session.cookie)).account).not.toBeNull();
+  });
+
+  it('clears out sessions that have run out when someone logs in', async () => {
+    await registerAndLogin(app, 'owner');
+    const sessions = () => (app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n;
+    expect(sessions()).toBe(1);
+    clock += 12 * HOUR + 1000;
+    expect((await login('owner', PASSWORD)).statusCode).toBe(200);
+    expect(sessions()).toBe(1);
   });
 
   it('answers unknown API paths with a JSON 404', async () => {

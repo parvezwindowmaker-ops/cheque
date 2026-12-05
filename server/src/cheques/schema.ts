@@ -80,8 +80,13 @@ export function assertOwnLayout(db: DatabaseSync, accountId: number, layoutId: n
   if (!row) throw new HttpError(400, 'bad_layout', 'That cheque layout does not exist');
 }
 
-/** Adds one cheque to the register. `importId` is the list upload it came from, or null when typed in. */
-export function insertCheque(db: DatabaseSync, accountId: number, input: ChequeInput, importId: number | null): Cheque {
+/**
+ * Adds one cheque to the register. `importId` is the list upload it came from, or null when typed in.
+ * `now` is the app's clock, in milliseconds.
+ */
+export function insertCheque(
+  db: DatabaseSync, accountId: number, input: ChequeInput, importId: number | null, now: number,
+): Cheque {
   assertOwnLayout(db, accountId, input.layoutId);
   const partyId = upsertParty(db, accountId, input);
   const result = db.prepare(
@@ -89,6 +94,6 @@ export function insertCheque(db: DatabaseSync, accountId: number, input: ChequeI
        bill_no, beneficiary, layout_id, status, printed_at, import_id, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'not_printed', NULL, ?, ?)`,
   ).run(accountId, partyId, input.date, input.partyName, input.amountPaise, input.chequeNo, input.crossing, input.purpose,
-    input.isRtgs ? 1 : 0, input.billNo, JSON.stringify(input.beneficiary), input.layoutId, importId, Date.now());
+    input.isRtgs ? 1 : 0, input.billNo, JSON.stringify(input.beneficiary), input.layoutId, importId, now);
   return toCheque(db.prepare('SELECT * FROM cheques WHERE id = ?').get(Number(result.lastInsertRowid)) as ChequeRow);
 }

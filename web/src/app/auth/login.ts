@@ -22,7 +22,7 @@ import { Account, SessionStore } from '../core/session-store';
           <input type="password" formControlName="password" autocomplete="current-password" />
         </label>
         <button class="btn btn-primary" type="submit" [disabled]="form.invalid || busy()">Log in</button>
-        <a routerLink="/setup">Create another account</a>
+        @if (store.canRegister()) { <a routerLink="/setup">Create another account</a> }
       </form>
     </div>
   `,
@@ -30,7 +30,7 @@ import { Account, SessionStore } from '../core/session-store';
 export class Login {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  private readonly store = inject(SessionStore);
+  protected readonly store = inject(SessionStore);
 
   protected readonly error = signal('');
   protected readonly busy = signal(false);

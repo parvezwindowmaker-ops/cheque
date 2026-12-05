@@ -12,6 +12,7 @@ interface AuthState {
   hasAccounts: boolean;
   account: Account | null;
   csrfToken: string | null;
+  canRegister: boolean;
 }
 
 /** Who is logged in, and the token that every change sent to the server must carry. */
@@ -23,12 +24,15 @@ export class SessionStore {
   readonly csrfToken = signal<string | null>(null);
   readonly hasAccounts = signal(false);
   readonly loaded = signal(false);
+  /** False on other computers of the office network, where the server refuses to create accounts. */
+  readonly canRegister = signal(true);
 
   async load(): Promise<void> {
     const state = await firstValueFrom(this.http.get<AuthState>('/api/auth/state'));
     this.hasAccounts.set(state.hasAccounts);
     this.account.set(state.account);
     this.csrfToken.set(state.csrfToken);
+    this.canRegister.set(state.canRegister !== false);
     this.loaded.set(true);
   }
 

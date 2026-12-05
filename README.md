@@ -78,7 +78,8 @@ Opening the app to the network (`CHEQUELEAF_HOST=0.0.0.0`) sends logins and data
 ## Security, in short
 
 - Every screen needs a login. Passwords are stored only as salted scrypt hashes.
-- Five wrong passwords lock a username for one minute. A session ends after 12 idle hours.
+- Five wrong passwords lock a username for one minute on the computer they were typed on, so guesses made on another computer cannot lock you out. A session ends after 12 idle hours.
+- Once the first account exists, further accounts can be created only on the computer ChequeLeaf runs on (open it there through `localhost`), never from another computer on the network.
 - Each account sees only its own layouts, cheques and pictures.
 - Uploaded pictures must really be JPEG or PNG (the content is checked, not the file name) and are limited to 10 MB.
 - Uploaded lists are read as data only; formulas and macros are never run, and the file is not kept.

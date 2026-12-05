@@ -71,6 +71,24 @@ describe('recording cheques', () => {
   });
 });
 
+describe('the clock', () => {
+  it('stamps typed and uploaded cheques with the app clock', async () => {
+    const clocked = await makeApp({ now: () => 1_800_000_000_000 });
+    try {
+      const s = await registerAndLogin(clocked.app, 'owner');
+      const headers = authHeaders(s);
+      await clocked.app.inject({ method: 'POST', url: '/api/cheques', headers, payload: chequeBody() });
+      await clocked.app.inject({
+        method: 'POST', url: '/api/imports', headers, payload: { fileName: 'list.csv', layoutId: null, rows: [chequeBody()] },
+      });
+      const rows = clocked.app.db.prepare('SELECT created_at FROM cheques').all() as { created_at: number }[];
+      expect(rows.map((r) => r.created_at)).toEqual([1_800_000_000_000, 1_800_000_000_000]);
+    } finally {
+      await clocked.close();
+    }
+  });
+});
+
 describe('parties', () => {
   const parties = async (s: Session, q: string) => (await call(s, 'GET', `/api/parties?q=${q}`)).json();
 
