@@ -1,4 +1,4 @@
-import { FONTS, READY_LAYOUTS, defaultFields, readyLayoutFields, type FieldBox, type Layout } from '@chequeleaf/shared';
+import { DESIGN_KEYS, FONTS, READY_LAYOUTS, defaultFields, readyLayoutFields, type FieldBox, type Layout } from '@chequeleaf/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { inTransaction } from '../db.js';
@@ -44,11 +44,13 @@ const updateBody = z.object({
   offsetYMm: z.number().min(-20).max(20),
   front: side(FRONT_KEYS),
   back: side(BACK_KEYS),
+  /** Left out, the layout keeps the design it has. */
+  design: z.enum(DESIGN_KEYS as [string, ...string[]]).optional(),
 });
 
 type Row = {
   id: number; name: string; is_default: number; width_mm: number; height_mm: number; font: string;
-  offset_x_mm: number; offset_y_mm: number; front: string; back: string;
+  offset_x_mm: number; offset_y_mm: number; front: string; back: string; design: string;
   front_image: string | null; back_image: string | null;
 };
 
@@ -63,6 +65,7 @@ const toLayout = (r: Row): Layout => ({
   offsetYMm: r.offset_y_mm,
   front: JSON.parse(r.front) as FieldBox[],
   back: JSON.parse(r.back) as FieldBox[],
+  design: r.design,
   hasFrontImage: r.front_image !== null,
   hasBackImage: r.back_image !== null,
 });
@@ -97,10 +100,10 @@ export function registerLayoutRoutes(app: FastifyInstance): void {
     const fields = ready ?? defaultFields(widthMm, heightMm);
     const { n } = db.prepare('SELECT COUNT(*) AS n FROM layouts WHERE account_id = ?').get(request.accountId) as { n: number };
     const result = db.prepare(
-      `INSERT INTO layouts (account_id, name, is_default, width_mm, height_mm, font, offset_x_mm, offset_y_mm, front, back, created_at)
-       VALUES (?, ?, ?, ?, ?, 'Arial', 0, 0, ?, ?, ?)`,
+      `INSERT INTO layouts (account_id, name, is_default, width_mm, height_mm, font, offset_x_mm, offset_y_mm, front, back, design, created_at)
+       VALUES (?, ?, ?, ?, ?, 'Arial', 0, 0, ?, ?, ?, ?)`,
     ).run(request.accountId, body.name, n === 0 ? 1 : 0, widthMm, heightMm,
-      JSON.stringify(fields.front), JSON.stringify(fields.back), app.now());
+      JSON.stringify(fields.front), JSON.stringify(fields.back), body.template ?? 'standard', app.now());
     const row = db.prepare('SELECT * FROM layouts WHERE id = ?').get(Number(result.lastInsertRowid)) as Row;
     return reply.code(201).send(toLayout(row));
   });
@@ -111,10 +114,11 @@ export function registerLayoutRoutes(app: FastifyInstance): void {
     const row = own(request);
     const body = parseBody(updateBody, request);
     db.prepare(
-      `UPDATE layouts SET name = ?, width_mm = ?, height_mm = ?, font = ?, offset_x_mm = ?, offset_y_mm = ?, front = ?, back = ?
-       WHERE id = ?`,
+      `UPDATE layouts SET name = ?, width_mm = ?, height_mm = ?, font = ?, offset_x_mm = ?, offset_y_mm = ?, front = ?, back = ?,
+       design = ? WHERE id = ?`,
     ).run(body.name, body.widthMm, body.heightMm, body.font, body.offsetXMm, body.offsetYMm,
-      JSON.stringify(inOrder(body.front, FRONT_KEYS)), JSON.stringify(inOrder(body.back, BACK_KEYS)), row.id);
+      JSON.stringify(inOrder(body.front, FRONT_KEYS)), JSON.stringify(inOrder(body.back, BACK_KEYS)), body.design ?? row.design,
+      row.id);
     return toLayout(db.prepare('SELECT * FROM layouts WHERE id = ?').get(row.id) as Row);
   });
 

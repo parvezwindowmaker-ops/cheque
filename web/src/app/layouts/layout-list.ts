@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { READY_LAYOUTS, buildPrintItems, defaultSettings, sampleCheque, type Layout, type PrintItem, type Settings } from '@chequeleaf/shared';
+import { READY_LAYOUTS, buildPrintItems, chequeDesign, defaultSettings, sampleCheque, type Layout, type PrintItem, type Settings } from '@chequeleaf/shared';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../core/errors';
 import { ChequeCanvas } from '../print/cheque-canvas';
@@ -47,7 +47,7 @@ import { LayoutsApi } from './layouts-api';
                   <a class="preview" data-test="preview" [routerLink]="['/layouts', l.id]" [attr.aria-label]="'Open ' + l.name">
                     <cl-cheque-canvas
                       [widthMm]="l.widthMm" [heightMm]="l.heightMm" [font]="l.font" [unit]="previewUnit(l)"
-                      [imageUrl]="l.hasFrontImage ? api.imageUrl(l.id, 'front') : null" [items]="previews().get(l.id) ?? []"
+                      [imageUrl]="l.hasFrontImage ? api.imageUrl(l.id, 'front') : null" [design]="designOf(l)" [items]="previews().get(l.id) ?? []"
                     />
                   </a>
                 </td>
@@ -118,6 +118,11 @@ export class LayoutList implements OnInit {
   ngOnInit(): void {
     void this.reload();
     void this.loadSettings();
+  }
+
+  /** The printed lines of the layout's leaf, drawn in the preview while it has no picture. */
+  protected designOf(layout: Layout) {
+    return chequeDesign(layout.design);
   }
 
   /** The length of one millimetre in the preview, so every leaf is drawn about 260 pixels wide. */

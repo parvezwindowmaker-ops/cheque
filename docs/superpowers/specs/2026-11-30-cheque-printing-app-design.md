@@ -96,6 +96,8 @@ Every account starts with one ready-made layout, "Standard cheque (CTS-2010)": 2
 
 A new layout can start from the standard positions or from ready-made positions for a State Bank of India, HDFC Bank or ICICI Bank leaf. Banks publish no field positions, so these were measured from sample cheque pictures and are good to about 2 mm; the list says so and asks for one test print on plain paper first. Only banks with a clear, flat sample were added; more can be measured from the owner's own scans. Only the front positions differ; the back starts at the standard positions. (Added 5 December 2026.)
 
+While a layout has no picture of the front, the screen (layout list, layout editor, print preview and Adjust position) draws a plain line drawing of the leaf behind the fields: the pay line, the two Rupees lines, the ₹ box, the eight date boxes, and the account number box, signature line and MICR band where they usually are. Each ready-made layout brings its own drawing, made from the same measurements; the owner can pick another or none in the layout editor. It is our own drawing, with no bank's artwork, and it is never printed. A picture, once uploaded, takes its place. Layouts made before this show the standard drawing. (Added 6 December 2026.)
+
 Setting up a layout:
 
 1. **Upload** a scan or photo of the cheque front (JPEG or PNG, up to 10 MB).

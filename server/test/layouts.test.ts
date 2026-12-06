@@ -41,7 +41,7 @@ describe('layouts', () => {
     const l: Layout = res.json();
     expect(l).toMatchObject({
       name: 'HDFC', widthMm: 202, heightMm: 92, isDefault: false, font: 'Arial',
-      offsetXMm: 0, offsetYMm: 0, hasFrontImage: false, hasBackImage: false,
+      offsetXMm: 0, offsetYMm: 0, design: 'standard', hasFrontImage: false, hasBackImage: false,
     });
     expect(l.front).toHaveLength(7);
     expect(l.back).toHaveLength(7);
@@ -56,6 +56,23 @@ describe('layouts', () => {
     expect(made.front).not.toEqual(defaultFields(202, 92).front);
     // The positions are the layout's own from then on.
     expect((await fetchOne(a, made.id)).front).toEqual(sbi.front);
+  });
+
+  it('shows the design of the leaf a layout started from', async () => {
+    const sbi: Layout = (await call(a, 'POST', '/api/layouts', { name: 'SBI current', template: 'sbi' })).json();
+    expect(sbi.design).toBe('sbi');
+    expect((await create(a, 'Other')).design).toBe('standard');
+  });
+
+  it('changes the design shown behind a layout, and keeps it when a save leaves it out', async () => {
+    const l = await create(a);
+    expect((await call(a, 'PUT', `/api/layouts/${l.id}`, { ...body(l), design: 'hdfc' })).statusCode).toBe(200);
+    expect((await fetchOne(a, l.id)).design).toBe('hdfc');
+    expect((await call(a, 'PUT', `/api/layouts/${l.id}`, body(l, { name: 'Renamed' }))).statusCode).toBe(200);
+    expect((await fetchOne(a, l.id)).design).toBe('hdfc');
+    expect((await call(a, 'PUT', `/api/layouts/${l.id}`, { ...body(l), design: 'none' })).statusCode).toBe(200);
+    expect((await fetchOne(a, l.id)).design).toBe('none');
+    expect((await call(a, 'PUT', `/api/layouts/${l.id}`, { ...body(l), design: 'no-such-bank' })).statusCode).toBe(400);
   });
 
   it('refuses a ready-made layout it does not know', async () => {

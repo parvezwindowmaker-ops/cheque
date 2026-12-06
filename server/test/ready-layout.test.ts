@@ -22,7 +22,7 @@ describe('the ready-made layout', () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({
       name: STANDARD_LAYOUT_NAME, isDefault: true, widthMm: 202, heightMm: 92, font: 'Arial',
-      offsetXMm: 0, offsetYMm: 0, hasFrontImage: false, hasBackImage: false,
+      offsetXMm: 0, offsetYMm: 0, design: 'standard', hasFrontImage: false, hasBackImage: false,
     });
     expect(list[0].front.map((f) => f.key)).toEqual(['payee', 'dateFirst', 'dateLast', 'words1', 'words2', 'figures', 'crossing']);
     expect(list[0].back).toHaveLength(7);
@@ -82,6 +82,7 @@ describe('the ready-made layout', () => {
       const db = new DatabaseSync(join(dataDir, 'chequeleaf.db'));
       if (!withLayout) db.exec('DELETE FROM layouts');
       db.exec('DELETE FROM schema_version WHERE version > 4');
+      db.exec('ALTER TABLE layouts DROP COLUMN design'); // added by a later step
       db.close();
       return dataDir;
     }
@@ -98,6 +99,8 @@ describe('the ready-made layout', () => {
       const list = await loginTo(dataDir, 'owner');
       expect(list.map((l) => l.name)).toEqual(['My own HDFC']);
       expect(list[0].offsetXMm).toBe(1.5);
+      // Every layout made before designs existed started from the standard positions.
+      expect(list[0].design).toBe('standard');
     });
   });
 });

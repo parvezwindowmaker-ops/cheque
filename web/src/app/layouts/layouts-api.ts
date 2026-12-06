@@ -24,9 +24,9 @@ export class LayoutsApi {
   }
 
   save(layout: Layout): Promise<Layout> {
-    const { name, widthMm, heightMm, font, offsetXMm, offsetYMm, front, back } = layout;
+    const { name, widthMm, heightMm, font, offsetXMm, offsetYMm, front, back, design } = layout;
     return firstValueFrom(
-      this.http.put<Layout>(`/api/layouts/${layout.id}`, { name, widthMm, heightMm, font, offsetXMm, offsetYMm, front, back }),
+      this.http.put<Layout>(`/api/layouts/${layout.id}`, { name, widthMm, heightMm, font, offsetXMm, offsetYMm, front, back, design }),
     );
   }
 

@@ -15,7 +15,7 @@ const cheque = (over: Partial<Cheque>): Cheque => ({
 });
 const layout = (over: Partial<Layout> = {}): Layout => ({
   id: 1, name: 'HDFC', isDefault: true, widthMm: 202, heightMm: 92, font: 'Arial', offsetXMm: 0, offsetYMm: 0,
-  ...defaultFields(202, 92), hasFrontImage: true, hasBackImage: false, ...over,
+  ...defaultFields(202, 92), design: 'standard', hasFrontImage: true, hasBackImage: false, ...over,
 });
 const three = () => [
   cheque({ id: 5, partyName: 'Rajesh Collection', chequeNo: '000300' }),

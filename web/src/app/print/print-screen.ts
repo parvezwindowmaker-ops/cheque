@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  buildPrintItems, defaultSettings, formatFigures,
+  buildPrintItems, chequeDesign, defaultSettings, formatFigures,
   type Cheque, type Layout, type PrintWarning, type Settings,
 } from '@chequeleaf/shared';
 import { firstValueFrom } from 'rxjs';
@@ -110,7 +110,7 @@ const WARNINGS: Record<PrintWarning, string> = {
               <div class="preview">
                 <cl-cheque-canvas
                   [widthMm]="l.widthMm" [heightMm]="l.heightMm" [font]="l.font" [unit]="pxPerMm() + 'px'"
-                  [imageUrl]="imageUrl()" [items]="job().items"
+                  [imageUrl]="imageUrl()" [design]="design()" [items]="job().items"
                 />
               </div>
               @if (!imageUrl()) {
@@ -227,6 +227,8 @@ export class PrintScreen implements OnInit {
     if (!l || !(side === 'front' ? l.hasFrontImage : l.hasBackImage)) return null;
     return this.layoutsApi.imageUrl(l.id, side, this.stamp());
   });
+  /** The leaf's printed lines, shown behind the front while the layout has no picture. */
+  protected readonly design = computed(() => (this.shownSide() === 'front' ? chequeDesign(this.layout()?.design ?? 'none') : null));
   /** What would be printed for the selected cheque and the side being shown. */
   protected readonly job = computed(() => {
     const c = this.selected();

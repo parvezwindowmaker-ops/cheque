@@ -93,6 +93,8 @@ export const migrations: (string | ((db: DatabaseSync) => void))[] = [
      last_failure INTEGER NOT NULL,
      PRIMARY KEY (username, ip)
    );`,
+  // The printed design shown behind a layout's front on screen. Every layout so far started from the standard positions.
+  `ALTER TABLE layouts ADD COLUMN design TEXT NOT NULL DEFAULT 'standard';`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

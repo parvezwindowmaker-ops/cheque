@@ -9,7 +9,7 @@ function makeLayout(change?: (fields: Record<string, FieldBox>, layout: Layout) 
   const { front, back } = defaultFields(202, 92);
   const layout: Layout = {
     id: 1, name: 'Test', isDefault: true, widthMm: 202, heightMm: 92, font: 'Arial',
-    offsetXMm: 0, offsetYMm: 0, front, back, hasFrontImage: false, hasBackImage: false,
+    offsetXMm: 0, offsetYMm: 0, front, back, design: 'standard', hasFrontImage: false, hasBackImage: false,
   };
   const byKey: Record<string, FieldBox> = {};
   [...front, ...back].forEach((f) => { byKey[f.key] = f; });

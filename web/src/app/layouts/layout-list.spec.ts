@@ -7,7 +7,7 @@ import { LayoutList } from './layout-list';
 
 const layout = (over: Partial<Layout> = {}): Layout => ({
   id: 1, name: 'Standard cheque', isDefault: true, widthMm: 202, heightMm: 92, font: 'Arial', offsetXMm: 0, offsetYMm: 0,
-  ...defaultFields(202, 92), hasFrontImage: false, hasBackImage: false, ...over,
+  ...defaultFields(202, 92), design: 'standard', hasFrontImage: false, hasBackImage: false, ...over,
 });
 
 describe('LayoutList', () => {
@@ -77,6 +77,9 @@ describe('LayoutList', () => {
     const rows = Array.from(el().querySelectorAll<HTMLElement>('tbody tr'));
     expect(rows[0].querySelector('img')).toBeNull();
     expect(rows[1].querySelector('img')!.getAttribute('src')).toContain('/api/layouts/2/image/front');
+    // Without a picture, the preview shows the printed lines of the leaf instead.
+    expect(rows[0].querySelector('[data-test="design"]')).not.toBeNull();
+    expect(rows[1].querySelector('[data-test="design"]')).toBeNull();
   });
 
   it('still lists the layouts when the settings cannot be read', async () => {

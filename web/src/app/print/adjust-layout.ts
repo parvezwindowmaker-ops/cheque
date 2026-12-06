@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
-import { buildPrintItems, type Cheque, type FieldBox, type Layout, type Settings } from '@chequeleaf/shared';
+import { buildPrintItems, chequeDesign, type Cheque, type FieldBox, type Layout, type Settings } from '@chequeleaf/shared';
 import { errorMessage } from '../core/errors';
 import { CropPicture } from '../layouts/crop-picture';
 import { snapMm } from '../layouts/geometry';
@@ -59,7 +59,7 @@ interface Draft {
       <div class="stage" (pointermove)="drag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()" (lostpointercapture)="endDrag()">
         <cl-cheque-canvas
           [widthMm]="layout().widthMm" [heightMm]="layout().heightMm" [font]="layout().font" [unit]="unit() + 'px'"
-          [imageUrl]="imageUrl()" [items]="items()"
+          [imageUrl]="imageUrl()" [design]="design()" [items]="items()"
         >
           @for (h of handles(); track h.key) {
             <button
@@ -145,6 +145,8 @@ export class AdjustLayout {
   private active: { keys: string[]; startX: number; startY: number; from: FieldBox[] } | null = null;
 
   protected readonly sideName = computed(() => (this.side() === 'front' ? 'your cheque' : 'the back'));
+  /** The leaf's printed lines, shown behind the front until a picture is added. */
+  protected readonly design = computed(() => (this.side() === 'front' ? chequeDesign(this.layout().design) : null));
   /** The layout with the positions as they are on screen now. */
   private readonly working = computed<Layout>(() => {
     const { front, back, offsetXMm, offsetYMm } = this.draft();

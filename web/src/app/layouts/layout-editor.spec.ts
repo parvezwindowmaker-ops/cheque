@@ -6,9 +6,9 @@ import { defaultFields, defaultSettings, type Layout } from '@chequeleaf/shared'
 import { PrintPage, PrintService } from '../print/print-service';
 import { LayoutEditor } from './layout-editor';
 
-const layout = (): Layout => ({
+const layout = (over: Partial<Layout> = {}): Layout => ({
   id: 1, name: 'HDFC', isDefault: true, widthMm: 202, heightMm: 92, font: 'Arial', offsetXMm: 0, offsetYMm: 0,
-  ...defaultFields(202, 92), hasFrontImage: true, hasBackImage: false,
+  ...defaultFields(202, 92), design: 'standard', hasFrontImage: true, hasBackImage: false, ...over,
 });
 
 describe('LayoutEditor', () => {
@@ -184,5 +184,54 @@ describe('LayoutEditor', () => {
     expect(page).toMatchObject({ widthMm: 202, heightMm: 92, outlines: true });
     expect(page.items.some((i) => i.key === 'payee')).toBe(true);
     expect(Object.keys(page)).not.toContain('imageUrl');
+  });
+});
+
+describe('LayoutEditor for a layout without a picture', () => {
+  let fixture: ComponentFixture<LayoutEditor>;
+  let server: HttpTestingController;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    server = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(LayoutEditor);
+    fixture.componentRef.setInput('id', '1');
+    fixture.detectChanges();
+    server.expectOne('/api/layouts/1').flush(layout({ design: 'icici', hasFrontImage: false }));
+    server.expectOne('/api/settings').flush(defaultSettings('Acme'));
+    await settle();
+  });
+
+  it('draws the printed lines of the leaf behind the boxes and says which leaf they show', () => {
+    expect(el().querySelector('[data-test="design"]')).not.toBeNull();
+    expect(el().querySelector('[data-test="no-picture"]')!.textContent).toContain('typical ICICI Bank leaf');
+    expect(el().querySelector<HTMLSelectElement>('[data-test="design-choice"]')!.value).toBe('icici');
+  });
+
+  it('shows no design on the back', async () => {
+    Array.from(el().querySelectorAll<HTMLButtonElement>('.switch button')).find((b) => b.textContent!.includes('Back'))!.click();
+    await settle();
+    expect(el().querySelector('[data-test="design"]')).toBeNull();
+    expect(el().querySelector('[data-test="no-picture"]')!.textContent).toContain('No picture of the back yet');
+  });
+
+  it('changes the design shown and saves it with the layout', async () => {
+    const select = el().querySelector<HTMLSelectElement>('[data-test="design-choice"]')!;
+    select.value = 'none';
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    expect(el().querySelector('[data-test="design"]')).toBeNull();
+
+    el().querySelector<HTMLElement>('[data-test="save"]')!.click();
+    await settle();
+    const req = server.expectOne({ method: 'PUT', url: '/api/layouts/1' });
+    expect(req.request.body).toMatchObject({ design: 'none' });
+    req.flush({ ...layout({ hasFrontImage: false }), ...req.request.body });
+    await settle();
   });
 });

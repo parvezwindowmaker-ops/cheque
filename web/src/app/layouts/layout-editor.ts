@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  FONTS, buildPrintItems, dateBoxes, defaultSettings, sampleCheque,
+  FONTS, NO_DESIGN, READY_LAYOUTS, buildPrintItems, chequeDesign, dateBoxes, defaultSettings, sampleCheque,
   type FieldBox, type Layout, type PrintItem, type Settings,
 } from '@chequeleaf/shared';
 import { firstValueFrom } from 'rxjs';
@@ -54,6 +54,11 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
               @for (f of fonts; track f) { <option [value]="f" [selected]="f === l.font">{{ f }}</option> }
             </select>
           </label>
+          <label class="field" style="width: 230px"><span>Cheque design shown behind</span>
+            <select data-test="design-choice" #designBox (change)="patch({ design: designBox.value })">
+              @for (d of designs; track d.key) { <option [value]="d.key" [selected]="d.key === l.design">{{ d.name }}</option> }
+            </select>
+          </label>
         </div>
 
         <div class="row" style="margin: 14px 0 10px">
@@ -74,7 +79,7 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
           <div class="stage" (pointermove)="drag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()" (lostpointercapture)="endDrag()">
             <cl-cheque-canvas
               [widthMm]="l.widthMm" [heightMm]="l.heightMm" [font]="l.font" [unit]="pxPerMm() + 'px'"
-              [imageUrl]="imageUrl()" [items]="sampleItems()"
+              [imageUrl]="imageUrl()" [design]="design()" [items]="sampleItems()"
             >
               @for (g of ghostDates(); track $index) {
                 <div class="ghost" [style.left.px]="g.xMm * pxPerMm()" [style.top.px]="g.yMm * pxPerMm()"
@@ -96,7 +101,13 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
               }
             </cl-cheque-canvas>
             @if (!hasPicture()) {
-              <div class="no-picture muted">No picture of the {{ side() }} yet. The boxes can still be placed by measurement.</div>
+              <div class="no-picture muted" data-test="no-picture">
+                @if (design(); as d) {
+                  The lines show a typical {{ d.name }} leaf. Upload a picture of your own cheque to place the boxes exactly.
+                } @else {
+                  No picture of the {{ side() }} yet. The boxes can still be placed by measurement.
+                }
+              </div>
             }
           </div>
 
@@ -194,6 +205,8 @@ export class LayoutEditor implements OnInit {
   private readonly measure = inject(TextMeasure);
 
   protected readonly fonts = FONTS;
+  /** The printed designs a layout can show behind its front, and a plain leaf. */
+  protected readonly designs = [...READY_LAYOUTS.map(({ key, name }) => ({ key, name })), { key: NO_DESIGN, name: 'None (plain leaf)' }];
   protected readonly layout = signal<Layout | null>(null);
   protected readonly side = signal<Side>('front');
   protected readonly selectedKey = signal<string | null>(null);
@@ -223,6 +236,11 @@ export class LayoutEditor implements OnInit {
   protected readonly imageUrl = computed(() => {
     const l = this.layout();
     return l && this.hasPicture() ? this.api.imageUrl(l.id, this.side(), this.stamp()) : null;
+  });
+  /** The leaf's printed lines, drawn behind the front while there is no picture of it. */
+  protected readonly design = computed(() => {
+    const l = this.layout();
+    return l && this.side() === 'front' && !this.hasPicture() ? chequeDesign(l.design) : null;
   });
   /** Where the six middle date digits fall, between the first and last box. */
   protected readonly ghostDates = computed(() => {

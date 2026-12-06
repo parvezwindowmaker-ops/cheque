@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { PrintItem } from '@chequeleaf/shared';
+import { chequeDesign, type PrintItem } from '@chequeleaf/shared';
 import { ChequeCanvas } from './cheque-canvas';
 
 const item = (over: Partial<PrintItem> = {}): PrintItem => ({
@@ -38,6 +38,25 @@ describe('ChequeCanvas', () => {
     expect(el().querySelector('img')).toBeNull();
     await render({ items: [item()], imageUrl: '/api/layouts/1/image/front' });
     expect(el().querySelector('img')?.getAttribute('src')).toBe('/api/layouts/1/image/front');
+  });
+
+  it('draws the printed design of the leaf behind the details when there is no picture', async () => {
+    await render({ items: [item()], design: chequeDesign('sbi') });
+    const svg = el().querySelector('[data-test="design"]')!;
+    expect(svg.getAttribute('viewBox')).toBe('0 0 202 92');
+    const words = Array.from(svg.querySelectorAll('text')).map((t) => t.textContent);
+    expect(words).toEqual(expect.arrayContaining(['Pay', 'Rupees', '₹', 'A/c No.', 'Please sign above']));
+    expect(svg.querySelectorAll('line').length).toBeGreaterThan(3);
+    // The details still sit on top of it.
+    expect(el().querySelector('.item')!.textContent?.trim()).toBe('**HP Power Pvt Ltd.**');
+  });
+
+  it('shows the picture instead of the design once there is one, and no design for a plain leaf', async () => {
+    await render({ design: chequeDesign('sbi'), imageUrl: '/api/layouts/1/image/front' });
+    expect(el().querySelector('[data-test="design"]')).toBeNull();
+    expect(el().querySelector('img')).not.toBeNull();
+    await render({ design: chequeDesign('none') });
+    expect(el().querySelector('[data-test="design"]')).toBeNull();
   });
 
   it('outlines every item for the test print', async () => {

@@ -26,6 +26,8 @@ export interface Layout {
   offsetYMm: number;
   front: FieldBox[];
   back: FieldBox[];
+  /** The printed design drawn behind the front on screen while there is no picture: a ready-made layout's key, or 'none'. */
+  design: string;
   hasFrontImage: boolean;
   hasBackImage: boolean;
 }

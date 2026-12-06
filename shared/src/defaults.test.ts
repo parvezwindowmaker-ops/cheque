@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FONTS, READY_LAYOUTS, STANDARD_LAYOUT_NAME, defaultFields, defaultSettings, readyLayoutFields, sampleCheque } from './defaults.js';
+import {
+  DESIGN_KEYS, FONTS, READY_LAYOUTS, STANDARD_LAYOUT_NAME, chequeDesign, defaultFields, defaultSettings, readyLayoutFields, sampleCheque,
+} from './defaults.js';
+import { dateBoxes } from './render.js';
+import type { DesignMark } from './design.js';
 import { MAX_PAISE, MIN_PAISE } from './amount.js';
 import { isValidIsoDate } from './date.js';
 
@@ -88,5 +92,69 @@ describe('defaults', () => {
       expect(a.back).toEqual(defaultFields(202, 92).back);
       expect(readyLayoutFields('no-such-bank')).toBeNull();
     });
+  });
+
+  describe('printed designs', () => {
+    const lineAfter = (marks: DesignMark[], label: string) => {
+      const text = marks.find((m) => m.kind === 'text' && m.text === label);
+      if (text?.kind !== 'text') throw new Error(`no "${label}"`);
+      const line = marks.find((m) => m.kind === 'line' && Math.abs(m.y1 - (text.y + 0.8)) < 0.01 && m.x1 > text.x);
+      if (line?.kind !== 'line') throw new Error(`no line after "${label}"`);
+      return line;
+    };
+
+    it('offers a design for each ready-made layout, and a plain leaf', () => {
+      expect(DESIGN_KEYS).toEqual(['standard', 'sbi', 'hdfc', 'icici', 'none']);
+      for (const ready of READY_LAYOUTS) expect(chequeDesign(ready.key)).toMatchObject({ key: ready.key, name: ready.name });
+      expect(chequeDesign('none')).toBeNull();
+      expect(chequeDesign('no-such-bank')).toBeNull();
+    });
+
+    for (const ready of READY_LAYOUTS) {
+      describe(ready.name, () => {
+        const marks = ready.design.marks;
+        const field = (key: string) => ready.front.find((f) => f.key === key)!;
+
+        it('stays on the leaf', () => {
+          for (const m of marks) {
+            const [x1, y1, x2, y2] = m.kind === 'line' ? [m.x1, m.y1, m.x2, m.y2]
+              : m.kind === 'rect' ? [m.x, m.y, m.x + m.w, m.y + m.h] : [m.x, m.y, m.x, m.y];
+            expect(Math.min(x1, x2)).toBeGreaterThanOrEqual(0);
+            expect(Math.max(x1, x2)).toBeLessThanOrEqual(ready.widthMm);
+            expect(Math.min(y1, y2)).toBeGreaterThanOrEqual(0);
+            expect(Math.max(y1, y2)).toBeLessThanOrEqual(ready.heightMm);
+          }
+        });
+
+        it('puts the payee and the first words line just above their printed lines', () => {
+          for (const [label, key] of [['Pay', 'payee'], ['Rupees', 'words1']]) {
+            const line = lineAfter(marks, label);
+            const f = field(key);
+            expect(line.y1).toBeGreaterThan(f.yMm + f.hMm / 2);
+            expect(line.y1).toBeLessThanOrEqual(f.yMm + f.hMm + 1);
+            expect(line.x1).toBeLessThanOrEqual(f.xMm);
+          }
+        });
+
+        it('draws the eight date boxes where the date digits print', () => {
+          const printed = marks.filter((m) => m.kind === 'rect' && m.w < 6);
+          const digits = dateBoxes(field('dateFirst'), field('dateLast'));
+          expect(printed).toHaveLength(8);
+          printed.forEach((m, n) => {
+            if (m.kind !== 'rect') throw new Error('not a box');
+            expect(Math.abs(m.x + m.w / 2 - (digits[n].xMm + digits[n].wMm / 2))).toBeLessThan(0.8);
+            expect(Math.abs(m.y + m.h / 2 - (digits[n].yMm + digits[n].hMm / 2))).toBeLessThan(1);
+          });
+        });
+
+        it('puts the amount in figures inside the ₹ box', () => {
+          const f = field('figures');
+          const box = marks.find((m) => m.kind === 'rect' && m.x <= f.xMm && m.x + m.w >= f.xMm + f.wMm);
+          if (box?.kind !== 'rect') throw new Error('no ₹ box around the figures');
+          expect(f.yMm + f.hMm / 2).toBeGreaterThan(box.y);
+          expect(f.yMm + f.hMm / 2).toBeLessThan(box.y + box.h);
+        });
+      });
+    }
   });
 });

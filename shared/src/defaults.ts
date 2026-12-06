@@ -1,3 +1,4 @@
+import { NO_DESIGN, designMarks, type ChequeDesign, type PrintedLines } from './design.js';
 import type { BackKey, Beneficiary, Cheque, FieldBox, FrontKey, Settings } from './types.js';
 
 export const FONTS = ['Arial', 'Calibri', 'Times New Roman', 'Courier New', 'Verdana'];
@@ -73,6 +74,8 @@ export interface ReadyLayout {
   widthMm: number;
   heightMm: number;
   front: FieldBox[];
+  /** The printed lines of the leaf, drawn behind the fields on screen. */
+  design: ChequeDesign;
 }
 
 type Place = [x: number, y: number, w: number, h: number];
@@ -82,7 +85,7 @@ type Place = [x: number, y: number, w: number, h: number];
  * against a millimetre grid. A field box sits so its text lands just above the printed line; the date boxes match the
  * printed ones. Banks reprint their leaves now and then and photos are not exact, so each is good to about 2 mm.
  */
-const BANKS: { key: string; name: string; front: Record<FrontKey, Place> }[] = [
+const BANKS: { key: string; name: string; front: Record<FrontKey, Place>; printed: PrintedLines }[] = [
   {
     key: 'sbi',
     name: 'State Bank of India (SBI)',
@@ -94,6 +97,12 @@ const BANKS: { key: string; name: string; front: Record<FrontKey, Place> }[] = [
       words2: [10, 38, 122, 6],
       figures: [158, 36.2, 37, 6],
       crossing: [75, 3, 35, 12],
+    },
+    printed: {
+      pay: { y: 27.8, x: 19 },
+      words: [{ y: 35.5, x: 32 }, { y: 43, x: 9 }],
+      amount: { x1: 145.5, y1: 35.5, x2: 197, y2: 43, cellEnd: 156.2 },
+      date: { x: 150.2, y: 10.4, pitch: 4.9, h: 4.6 },
     },
   },
   {
@@ -108,6 +117,12 @@ const BANKS: { key: string; name: string; front: Record<FrontKey, Place> }[] = [
       figures: [160, 31.3, 34, 6],
       crossing: [75, 3, 35, 12],
     },
+    printed: {
+      pay: { y: 21.3, x: 15 },
+      words: [{ y: 29.6, x: 21 }, { y: 38.5, x: 8 }],
+      amount: { x1: 143, y1: 29.5, x2: 195.4, y2: 39.2, cellEnd: 158.3 },
+      date: { x: 150.2, y: 3.4, pitch: 5.2, h: 4.6 },
+    },
   },
   {
     key: 'icici',
@@ -121,8 +136,27 @@ const BANKS: { key: string; name: string; front: Record<FrontKey, Place> }[] = [
       figures: [156, 34.3, 36, 6],
       crossing: [75, 3, 35, 12],
     },
+    printed: {
+      pay: { y: 25, x: 14 },
+      words: [{ y: 33.7, x: 20 }, { y: 42.7, x: 7 }],
+      amount: { x1: 143.4, y1: 33, x2: 193.4, y2: 41.6, cellEnd: 154.1 },
+      date: { x: 152, y: 6.6, pitch: 4.93, h: 4.6 },
+    },
   },
 ];
+
+/** Typical printed lines for the standard positions: each field's text sits just above its line. */
+const STANDARD_PRINTED: PrintedLines = {
+  pay: { y: 26.5, x: 21 },
+  words: [{ y: 35.5, x: 29 }, { y: 43.5, x: 11 }],
+  amount: { x1: 149, y1: 35.5, x2: 197, y2: 43.5, cellEnd: 157 },
+  date: { x: 152, y: 8, pitch: round2(38 / 7), h: 6 },
+};
+
+const design = (key: string, name: string, printed: PrintedLines): ChequeDesign => ({
+  key, name, widthMm: STANDARD_WIDTH_MM, heightMm: STANDARD_HEIGHT_MM,
+  marks: designMarks(printed, STANDARD_WIDTH_MM, STANDARD_HEIGHT_MM),
+});
 
 export const READY_LAYOUTS: ReadyLayout[] = [
   {
@@ -132,6 +166,7 @@ export const READY_LAYOUTS: ReadyLayout[] = [
     widthMm: STANDARD_WIDTH_MM,
     heightMm: STANDARD_HEIGHT_MM,
     front: defaultFields(STANDARD_WIDTH_MM, STANDARD_HEIGHT_MM).front,
+    design: design('standard', STANDARD_LAYOUT_NAME, STANDARD_PRINTED),
   },
   ...BANKS.map((bank) => ({
     key: bank.key,
@@ -140,8 +175,17 @@ export const READY_LAYOUTS: ReadyLayout[] = [
     widthMm: STANDARD_WIDTH_MM,
     heightMm: STANDARD_HEIGHT_MM,
     front: FRONT.map(([key]) => box(key, ...bank.front[key])),
+    design: design(bank.key, bank.name, bank.printed),
   })),
 ];
+
+/** The designs a layout can show behind its fields, by key, and the key for a plain leaf. */
+export const DESIGN_KEYS: string[] = [...READY_LAYOUTS.map((r) => r.key), NO_DESIGN];
+
+/** The printed design with this key, or null for a plain leaf or an unknown key. */
+export function chequeDesign(key: string): ChequeDesign | null {
+  return READY_LAYOUTS.find((r) => r.key === key)?.design ?? null;
+}
 
 /** The fields a new layout made from a ready-made one starts with, or null for an unknown key. */
 export function readyLayoutFields(key: string): { widthMm: number; heightMm: number; front: FieldBox[]; back: FieldBox[] } | null {
