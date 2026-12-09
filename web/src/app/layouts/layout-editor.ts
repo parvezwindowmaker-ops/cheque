@@ -71,12 +71,13 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
             <input type="file" accept="image/png,image/jpeg" hidden (change)="chooseFile($event)" />
           </label>
           <label class="check"><input type="checkbox" data-test="show-sample" [checked]="showSample()" #s (change)="showSample.set(s.checked)" /> Show sample text</label>
+          <label class="check"><input type="checkbox" data-test="show-names" [checked]="showNames()" #nm (change)="showNames.set(nm.checked)" /> Show box names</label>
           <span class="grow"></span>
-          <span class="muted">Drag a box to move it, drag its corner to resize. Arrow keys move it 0.5 mm.</span>
+          <span class="muted">Drag a box to move it, drag its corner to resize. Arrow keys move it 0.5 mm. Point at a box to see its name.</span>
         </div>
 
         <div class="work">
-          <div class="stage" (pointermove)="drag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()" (lostpointercapture)="endDrag()">
+          <div class="stage" [class.names]="showNames()" (pointermove)="drag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()" (lostpointercapture)="endDrag()">
             <cl-cheque-canvas
               [widthMm]="l.widthMm" [heightMm]="l.heightMm" [font]="l.font" [unit]="pxPerMm() + 'px'"
               [imageUrl]="imageUrl()" [design]="design()" [items]="sampleItems()"
@@ -180,16 +181,21 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
     .stage { position: relative; background: #fff; border: 1px solid var(--line); touch-action: none; user-select: none; flex: none; }
     .no-picture { position: absolute; left: 8px; bottom: 6px; font-size: 12px; pointer-events: none; }
     .panel { flex: 1; min-width: 200px; max-width: 280px; display: flex; flex-direction: column; gap: 12px; }
+    /* Outlines only, so the printed words of the cheque picture stay readable through the boxes. */
     .box {
       position: absolute; padding: 0; margin: 0; font: inherit; cursor: move;
-      background: rgba(15, 92, 77, 0.10); border: 1px solid var(--accent); border-radius: 2px;
+      background: transparent; border: 1px solid var(--accent); border-radius: 2px;
     }
-    .box.selected { background: rgba(15, 92, 77, 0.22); outline: 2px solid var(--accent); z-index: 2; }
-    .box.off { border-style: dashed; border-color: var(--ink-soft); background: rgba(86, 96, 112, 0.10); }
+    .box:hover { background: rgba(15, 92, 77, 0.06); }
+    .box.selected { background: rgba(15, 92, 77, 0.06); outline: 2px solid var(--accent); z-index: 2; }
+    .box.off { border-style: dashed; border-color: var(--ink-soft); background: transparent; }
+    /* A box's name shows while it is pointed at or selected, or for every box when the owner asks for them. */
     .tag {
       position: absolute; left: 0; top: -15px; font-size: 10px; line-height: 14px; padding: 0 4px; white-space: nowrap;
-      background: var(--accent); color: var(--accent-ink); border-radius: 2px 2px 0 0; pointer-events: none;
+      background: var(--accent); color: var(--accent-ink); border-radius: 2px 2px 0 0; pointer-events: none; opacity: 0;
     }
+    .box:hover .tag, .box.selected .tag, .box:focus-visible .tag, .names .tag { opacity: 1; }
+    .box:hover, .box:focus-visible { z-index: 3; }
     .box.off .tag { background: var(--ink-soft); }
     .grip { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: var(--surface); border: 1px solid var(--accent); cursor: nwse-resize; }
     .ghost { position: absolute; border: 1px dashed var(--accent); opacity: 0.6; pointer-events: none; }
@@ -211,6 +217,7 @@ export class LayoutEditor implements OnInit {
   protected readonly side = signal<Side>('front');
   protected readonly selectedKey = signal<string | null>(null);
   protected readonly showSample = signal(false);
+  protected readonly showNames = signal(false);
   protected readonly dirty = signal(false);
   protected readonly saving = signal(false);
   protected readonly savedNote = signal(false);

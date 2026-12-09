@@ -49,6 +49,18 @@ describe('LayoutEditor', () => {
     expect(el().querySelector('img')?.getAttribute('src')).toContain('/api/layouts/1/image/front');
   });
 
+  it('keeps the box names out of the way of the picture until asked for', async () => {
+    const stage = el().querySelector<HTMLElement>('.stage')!;
+    expect(stage.classList.contains('names')).toBe(false);
+    const names = el().querySelector<HTMLInputElement>('[data-test="show-names"]')!;
+    names.checked = true;
+    names.dispatchEvent(new Event('change'));
+    await settle();
+    expect(stage.classList.contains('names')).toBe(true);
+    // Each box still carries its name for whoever points at it or selects it.
+    expect(el().querySelector('.box[data-key="payee"] .tag')!.textContent).toBe('Payee name');
+  });
+
   it('moves the selected field half a millimetre for each arrow key and saves it', async () => {
     const box = el().querySelector<HTMLElement>('.box[data-key="payee"]')!;
     box.click();

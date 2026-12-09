@@ -96,9 +96,10 @@ interface Draft {
     .stage { position: relative; background: #fff; border: 1px solid var(--line); touch-action: none; user-select: none; max-width: 100%; overflow: auto; }
     .handle {
       position: absolute; padding: 0; margin: 0; font: inherit; cursor: move;
-      background: rgba(15, 92, 77, 0.08); border: 1px dashed var(--accent); border-radius: 2px;
+      background: transparent; border: 1px dashed var(--accent); border-radius: 2px;
     }
-    .handle:hover, .handle.selected { background: rgba(15, 92, 77, 0.18); border-style: solid; }
+    /* Outlines only, so the printed words of the cheque picture stay readable through the handles. */
+    .handle:hover, .handle.selected { background: rgba(15, 92, 77, 0.06); border-style: solid; }
     .handle.selected { outline: 2px solid var(--accent); z-index: 2; }
     .tag {
       position: absolute; left: 0; top: -15px; font-size: 10px; line-height: 14px; padding: 0 4px; white-space: nowrap;
