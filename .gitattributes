@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Batch files keep Windows line endings, also when downloaded on their own from GitHub.
+*.cmd -text

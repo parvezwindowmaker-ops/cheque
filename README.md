@@ -10,12 +10,38 @@ ChequeLeaf prints payment details onto your own pre-printed bank cheques with an
 
 It runs on your own computer. Nothing is sent anywhere else.
 
-## What you need
+## Install it on a Windows PC in one step
 
-- Node.js 24 or newer
-- Chrome or Edge on a desktop or laptop
+On the PC that will print the cheques, open **PowerShell** (Start menu → type `PowerShell`) and paste:
 
-## Start it
+```powershell
+irm https://raw.githubusercontent.com/parvezwindowmaker-ops/cheque/HEAD/windows/install.ps1 | iex
+```
+
+Or download [`windows/install.cmd`](windows/install.cmd) and double-click it. Windows asks once for administrator permission. The first install takes about 5 to 10 minutes and needs an internet connection; after that ChequeLeaf works offline.
+
+The setup:
+
+- downloads its own copy of Node.js into `C:\Program Files\ChequeLeaf` (any other Node.js on the PC is left alone), then downloads ChequeLeaf from GitHub and builds it;
+- runs ChequeLeaf as a hidden background task, **ChequeLeaf** in Task Scheduler. It starts with Windows, before anyone logs in, and no window opens. If ChequeLeaf ever stops, the task starts it again within 5 minutes;
+- keeps it on `127.0.0.1:4300`, so only that PC can open it;
+- puts a **ChequeLeaf** icon on the desktop and in the Start menu, and opens it in the browser so you can create your account.
+
+| What | Where |
+|---|---|
+| The program | `C:\Program Files\ChequeLeaf` |
+| Your data (register, layouts, pictures) | `C:\ProgramData\ChequeLeaf\data`, which only administrators can open |
+| Backups, made before each update (the last five are kept) | `C:\ProgramData\ChequeLeaf\backups` |
+| Logs | `C:\ProgramData\ChequeLeaf\logs` (`server.log`, `install.log`) |
+| Settings (port and the rest of the table below) | `C:\ProgramData\ChequeLeaf\chequeleaf.env` |
+
+**To update**, run the same command again. It fetches the newest code, backs up the data, switches over and checks that the new version answers. If it does not, the previous version is put back. **To remove ChequeLeaf**, go to Settings → Apps, find ChequeLeaf and choose Uninstall. Your data folder is kept.
+
+Options, for `install.cmd` or `windows\install.ps1`: `-Port 4301` (use another port if 4300 is taken; remembered for later runs), `-Uninstall`, `-Force` (rebuild even if nothing changed), `-NoBrowser`, `-Source <folder>` (install from a copy of the code on that PC instead of downloading it).
+
+## Or run it by hand
+
+You need Node.js 24 or newer, and Chrome or Edge on a desktop or laptop. In this folder:
 
 ```
 npm install
@@ -56,12 +82,12 @@ You see every row, with any problems explained, before anything is added to the 
 
 ## Your data and backups
 
-Everything is kept in the `data` folder next to this file:
+Everything is kept in the `data` folder: `C:\ProgramData\ChequeLeaf\data` when installed with the one-step setup, otherwise next to this file:
 
 - `data/chequeleaf.db`: accounts, layouts, the register and settings
 - `data/uploads/`: the cheque pictures
 
-**To back up, stop ChequeLeaf and copy the whole `data` folder.** To restore, put the copy back.
+**To back up, stop ChequeLeaf and copy the whole `data` folder.** To restore, put the copy back. With the one-step setup, stop it with `Stop-ScheduledTask ChequeLeaf` in an administrator PowerShell and start it again with `Start-ScheduledTask ChequeLeaf`; the setup also makes a backup by itself before every update.
 
 ## Settings for the person who installs it
 
