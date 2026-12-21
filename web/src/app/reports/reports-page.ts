@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { formatFigures } from '@chequeleaf/shared';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { formatFigures, isValidIsoDate } from '@chequeleaf/shared';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../core/errors';
 
@@ -22,6 +22,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
   template: `
     <div class="page-head">
       <h1>Reports</h1>
+      <a class="btn no-print" data-test="export-excel" [href]="exportUrl()" download title="Download an Excel workbook of all parties with printed cheques">Export Excel</a>
       <button class="btn no-print" type="button" (click)="print()">Print this report</button>
     </div>
     <div class="tabs no-print" role="tablist">
@@ -100,6 +101,16 @@ export class ReportsPage implements OnInit {
   protected readonly range = signal({ from: '', to: '' });
   protected readonly start = signal({ month: new Date().getMonth() + 1, year: new Date().getFullYear() });
   protected readonly error = signal('');
+  protected readonly exportUrl = computed(() => {
+    const params = new URLSearchParams();
+    if (this.tab() === 'party') {
+      const { from, to } = this.range();
+      if (from && isValidIsoDate(from)) params.set('from', from);
+      if (to && isValidIsoDate(to)) params.set('to', to);
+    }
+    const qs = params.toString();
+    return qs ? `/api/reports/printed-cheques.xlsx?${qs}` : '/api/reports/printed-cheques.xlsx';
+  });
 
   ngOnInit(): void {
     void this.loadParty();

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { formatFigures, postDated, type Cheque, type Layout } from '@chequeleaf/shared';
+import { formatFigures, isValidIsoDate, postDated, type Cheque, type Layout } from '@chequeleaf/shared';
 import { errorMessage } from '../core/errors';
 import { LayoutsApi } from '../layouts/layouts-api';
 import { ChequeForm, type SavedCheque } from './cheque-form';
@@ -18,6 +19,7 @@ const STATUS: Record<Cheque['status'], string> = { not_printed: 'Not printed', p
   template: `
     <div class="page-head">
       <h1>Register</h1>
+      <a class="btn" data-test="export-excel" [href]="exportUrl()" download title="Download an Excel workbook of all parties with printed cheques">Export Excel</a>
       <a class="btn" routerLink="/upload">Upload a list</a>
       <button class="btn btn-primary" type="button" (click)="newCheque()">New cheque</button>
     </div>
@@ -129,6 +131,19 @@ export class RegisterPage implements OnInit {
   protected readonly filtered = signal(false);
   protected readonly filters = inject(NonNullableFormBuilder).group({
     q: [''], from: [''], to: [''], status: ['' as Cheque['status'] | ''],
+  });
+  private readonly filterValues = toSignal(this.filters.valueChanges, { initialValue: this.filters.getRawValue() });
+
+  protected readonly exportUrl = computed(() => {
+    const f = this.filterValues();
+    const params = new URLSearchParams();
+    if (f.q?.trim()) params.set('q', f.q.trim());
+    if (f.from && isValidIsoDate(f.from)) params.set('from', f.from);
+    if (f.to && isValidIsoDate(f.to)) params.set('to', f.to);
+    const imp = Number(this.importId());
+    if (imp > 0) params.set('importId', String(imp));
+    const qs = params.toString();
+    return qs ? `/api/reports/printed-cheques.xlsx?${qs}` : '/api/reports/printed-cheques.xlsx';
   });
 
   protected readonly firstShown = computed(() => (this.page() - 1) * PAGE_SIZE + 1);

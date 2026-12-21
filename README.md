@@ -6,7 +6,7 @@ ChequeLeaf prints payment details onto your own pre-printed bank cheques with an
 - Record cheques by typing them in, or by uploading an Excel or CSV list.
 - Pick a cheque, check the preview, and print. Only the details are printed, never the picture.
 - Print RTGS/NEFT beneficiary details on the back of a cheque.
-- See totals by party and by month.
+- See totals by party and by month, and export printed cheques and their parties to Excel (`.xlsx`).
 
 It runs on your own computer. Nothing is sent anywhere else.
 

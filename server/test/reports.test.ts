@@ -1,5 +1,6 @@
+import ExcelJS from 'exceljs';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { authHeaders, chequeBody, makeApp, registerAndLogin, type Session } from './helpers.js';
 
 let app: FastifyInstance;
@@ -64,4 +65,87 @@ it('shows another account nothing', async () => {
   expect((await get(b, '/api/reports/by-party')).json()).toEqual({ rows: [], totalPaise: 0, count: 0 });
   const months = (await get(b, '/api/reports/by-month?month=1&year=2026')).json();
   expect(months.months.every((m: { totalPaise: number }) => m.totalPaise === 0)).toBe(true);
+});
+
+describe('printed cheques Excel export', () => {
+  const print = (s: Session, ids: number[]) =>
+    app.inject({ method: 'POST', url: '/api/cheques/printed', headers: authHeaders(s), payload: { ids } });
+  const readWorkbook = async (raw: Buffer) => {
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(raw as unknown as ArrayBuffer);
+    return book;
+  };
+
+  it('exports only printed cheques and their parties across two sheets, keeping leading zeros and account numbers as text', async () => {
+    const rtgs = await add(a, {
+      partyName: 'HP Power Pvt Ltd',
+      amountPaise: 125050,
+      date: '2026-03-10',
+      chequeNo: '004578',
+      isRtgs: true,
+      billNo: 'INV-99',
+      beneficiary: {
+        name: 'HP Power Pvt Ltd', accountNo: '50100012345678', accountType: 'Current',
+        bankName: 'HDFC Bank', ifsc: 'HDFC0001234', mobile: '9876543210',
+      },
+    });
+    const second = await add(a, {
+      partyName: 'hp  power pvt ltd',
+      amountPaise: 74950,
+      date: '2026-03-15',
+      chequeNo: '004579',
+      purpose: 'March settlement',
+    });
+    // The four cheques from beforeEach (Rajesh Collection, Manoj Singh) are not printed, so they must not appear.
+    await print(a, [rtgs.id, second.id]);
+
+    const res = await get(a, '/api/reports/printed-cheques.xlsx');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect(res.headers['content-disposition']).toContain('chequeleaf-printed-parties-');
+    expect(res.headers['cache-control']).toBe('private, no-store');
+
+    const book = await readWorkbook(res.rawPayload);
+    expect(book.worksheets.map((w) => w.name)).toEqual(['Parties Summary', 'Cheques']);
+
+    const summary = book.getWorksheet('Parties Summary')!;
+    expect(summary.rowCount).toBe(3); // header + 1 printed party + Total row
+    expect(summary.getRow(2).values).toEqual([
+      undefined, 'HP Power Pvt Ltd', 2, 2000, '10/03/2026', '15/03/2026',
+      'HP Power Pvt Ltd', 'Current', '50100012345678', 'HDFC Bank', 'HDFC0001234', '9876543210',
+    ]);
+    expect(summary.getRow(3).values).toEqual([undefined, 'Total', 2, 2000]);
+
+    const cheques = book.getWorksheet('Cheques')!;
+    expect(cheques.rowCount).toBe(4); // header + 2 printed cheques + Total row
+    expect(cheques.getRow(2).getCell(1).value).toBe('15/03/2026');
+    expect(cheques.getRow(2).getCell(2).value).toBe('hp power pvt ltd');
+    expect(cheques.getRow(2).getCell(3).value).toBe(749.5);
+    expect(cheques.getRow(2).getCell(4).value).toBe('004579');
+    expect(cheques.getRow(3).getCell(4).value).toBe('004578');
+    expect(cheques.getRow(3).getCell(6).value).toBe('Yes');
+    expect(cheques.getRow(3).getCell(12).value).toBe('50100012345678');
+    expect(cheques.getRow(3).getCell(16).value).toBe('INV-99');
+    expect(cheques.getRow(4).getCell(3).value).toBe(2000);
+  });
+
+  it('excludes printed cheques that are later cancelled, honors date/search filters, and isolates accounts', async () => {
+    const c1 = await add(a, { partyName: 'Alpha Traders', amountPaise: 50000, date: '2026-01-10', chequeNo: '100001' });
+    const c2 = await add(a, { partyName: 'Beta Supplies', amountPaise: 80000, date: '2026-02-20', chequeNo: '100002' });
+    const c3 = await add(a, { partyName: 'Gamma Works', amountPaise: 90000, date: '2026-02-25', chequeNo: '100003' });
+    await print(a, [c1.id, c2.id, c3.id]);
+    await app.inject({ method: 'POST', url: `/api/cheques/${c3.id}/cancel`, headers: authHeaders(a) });
+
+    const feb = await readWorkbook((await get(a, '/api/reports/printed-cheques.xlsx?from=2026-02-01&to=2026-02-28')).rawPayload);
+    const febParties = feb.getWorksheet('Parties Summary')!;
+    expect(febParties.rowCount).toBe(3); // header + Beta Supplies + Total
+    expect(febParties.getRow(2).getCell(1).value).toBe('Beta Supplies');
+
+    const other = await registerAndLogin(app, 'second');
+    const empty = await readWorkbook((await get(other, '/api/reports/printed-cheques.xlsx')).rawPayload);
+    expect(empty.getWorksheet('Parties Summary')!.rowCount).toBe(1); // header only
+    expect(empty.getWorksheet('Cheques')!.rowCount).toBe(1);
+
+    expect((await app.inject({ method: 'GET', url: '/api/reports/printed-cheques.xlsx' })).statusCode).toBe(401);
+  });
 });

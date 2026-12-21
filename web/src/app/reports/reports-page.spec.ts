@@ -51,4 +51,16 @@ describe('ReportsPage', () => {
     expect(rows[0]).toContain('Jan 2026');
     expect(rows[0]).toContain('40,46,948');
   });
+
+  it('offers an Export Excel download link that follows the selected date range', async () => {
+    const link = () => el().querySelector<HTMLAnchorElement>('[data-test="export-excel"]')!;
+    expect(link().getAttribute('href')).toBe('/api/reports/printed-cheques.xlsx');
+    const [from, to] = Array.from(el().querySelectorAll<HTMLInputElement>('input[type="date"]'));
+    from.value = '2026-01-01';
+    from.dispatchEvent(new Event('change'));
+    to.value = '2026-01-31';
+    to.dispatchEvent(new Event('change'));
+    await settle();
+    expect(link().getAttribute('href')).toBe('/api/reports/printed-cheques.xlsx?from=2026-01-01&to=2026-01-31');
+  });
 });

@@ -96,4 +96,15 @@ describe('RegisterPage', () => {
     await settle();
     expect(el().textContent).toContain('No cheques match');
   });
+
+  it('links Export Excel to the printed cheques workbook with active search filters', async () => {
+    await open([cheque({ status: 'printed', printedAt: '2026-01-06T10:00:00.000Z' })]);
+    const link = () => el().querySelector<HTMLAnchorElement>('[data-test="export-excel"]')!;
+    expect(link().getAttribute('href')).toBe('/api/reports/printed-cheques.xlsx');
+    const box = el().querySelector<HTMLInputElement>('[data-test="search"]')!;
+    box.value = 'HP Power';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(link().getAttribute('href')).toBe('/api/reports/printed-cheques.xlsx?q=HP+Power');
+  });
 });
