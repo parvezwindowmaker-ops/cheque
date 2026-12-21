@@ -43,9 +43,10 @@ describe('LayoutEditor', () => {
     await settle();
   });
 
-  it('shows a box for every front field over the cheque picture', () => {
+  it('shows a box for every front field over the cheque picture, with eight cells inside the date box', () => {
     const keys = Array.from(el().querySelectorAll<HTMLElement>('.box')).map((b) => b.dataset['key']);
-    expect(keys).toEqual(['payee', 'dateFirst', 'dateLast', 'words1', 'words2', 'figures', 'crossing']);
+    expect(keys).toEqual(['payee', 'date', 'words1', 'words2', 'figures', 'crossing']);
+    expect(el().querySelectorAll('.box[data-key="date"] .date-cells span')).toHaveLength(8);
     expect(el().querySelector('img')?.getAttribute('src')).toContain('/api/layouts/1/image/front');
   });
 
@@ -126,6 +127,21 @@ describe('LayoutEditor', () => {
       const payee = await savedPayee();
       expect(payee.xMm).toBe(22);
       expect(payee.yMm).toBe(20);
+    });
+
+    it('resizes the date strip from its corner, keeping its left edge anchored', async () => {
+      const dateBox = el().querySelector<HTMLElement>('.box[data-key="date"]')!;
+      const grip = dateBox.querySelector<HTMLElement>('.grip')!;
+      // Drag corner left by 4 mm (17.04 px at 4.26 px/mm) so width shrinks from 44 mm to 40 mm (5 mm per digit).
+      grip.dispatchEvent(pointer('pointerdown', 200, 100));
+      stage().dispatchEvent(pointer('pointermove', 200 - 17.04, 100));
+      stage().dispatchEvent(pointer('pointerup', 200 - 17.04, 100));
+      await settle();
+      await click('[data-test="save"]');
+      const req = server.expectOne({ method: 'PUT', url: '/api/layouts/1' });
+      const date = (req.request.body as Layout).front.find((f) => f.key === 'date')!;
+      req.flush(layout());
+      expect(date).toMatchObject({ xMm: 152, yMm: 8, wMm: 40, hMm: 6 });
     });
   });
 

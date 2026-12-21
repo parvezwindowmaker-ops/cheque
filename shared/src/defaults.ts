@@ -29,8 +29,7 @@ export function emptyBeneficiary(): Beneficiary {
 // Starting positions on a standard 202 x 92 mm leaf: [key, x, y, w, h]. The user drags them into place.
 const FRONT: [FrontKey, number, number, number, number][] = [
   ['payee', 22, 20, 150, 7],
-  ['dateFirst', 152, 8, 5, 6],
-  ['dateLast', 190, 8, 5, 6],
+  ['date', 152, 8, 44, 6],
   ['words1', 30, 29, 120, 7],
   ['words2', 12, 37, 110, 7],
   ['figures', 158, 34, 38, 8],
@@ -49,7 +48,7 @@ function box(key: FrontKey | BackKey, x: number, y: number, w: number, h: number
     hMm: round2(h * sy),
     fontPt: 12,
     bold: true,
-    align: key === 'crossing' ? 'center' : 'left',
+    align: key === 'crossing' || key === 'date' ? 'center' : 'left',
     enabled: true,
     rotationDeg: key === 'crossing' ? -30 : 0,
   };
@@ -91,8 +90,7 @@ const BANKS: { key: string; name: string; front: Record<FrontKey, Place>; printe
     name: 'State Bank of India (SBI)',
     front: {
       payee: [20, 22.8, 125, 6],
-      dateFirst: [150.2, 10.4, 4.9, 4.6],
-      dateLast: [184.5, 10.4, 4.9, 4.6],
+      date: [150.2, 10.4, 39.2, 4.6],
       words1: [33, 30.5, 160, 6],
       words2: [10, 38, 122, 6],
       figures: [158, 36.2, 37, 6],
@@ -110,8 +108,7 @@ const BANKS: { key: string; name: string; front: Record<FrontKey, Place>; printe
     name: 'HDFC Bank',
     front: {
       payee: [16, 16.3, 155, 6],
-      dateFirst: [150.2, 3.4, 5, 4.6],
-      dateLast: [186.6, 3.4, 5, 4.6],
+      date: [150.2, 3.4, 41.6, 4.6],
       words1: [22, 24.6, 170, 6],
       words2: [9, 33.5, 118, 6],
       figures: [160, 31.3, 34, 6],
@@ -129,8 +126,7 @@ const BANKS: { key: string; name: string; front: Record<FrontKey, Place>; printe
     name: 'ICICI Bank',
     front: {
       payee: [15, 20, 150, 6],
-      dateFirst: [152, 6.6, 4.9, 4.6],
-      dateLast: [186.5, 6.6, 4.9, 4.6],
+      date: [152, 6.6, 39.44, 4.6],
       words1: [21, 28.7, 171, 6],
       words2: [8, 37.7, 132, 6],
       figures: [156, 34.3, 36, 6],
@@ -150,7 +146,7 @@ const STANDARD_PRINTED: PrintedLines = {
   pay: { y: 26.5, x: 21 },
   words: [{ y: 35.5, x: 29 }, { y: 43.5, x: 11 }],
   amount: { x1: 149, y1: 35.5, x2: 197, y2: 43.5, cellEnd: 157 },
-  date: { x: 152, y: 8, pitch: round2(38 / 7), h: 6 },
+  date: { x: 152, y: 8, pitch: 5.5, h: 6 },
 };
 
 const design = (key: string, name: string, printed: PrintedLines): ChequeDesign => ({
@@ -197,6 +193,43 @@ export function readyLayoutFields(key: string): { widthMm: number; heightMm: num
     front: ready.front.map((f) => ({ ...f })),
     back: defaultFields(ready.widthMm, ready.heightMm).back,
   };
+}
+
+/**
+ * Upgrades a layout's front fields from the old two-box date (`dateFirst` and `dateLast`) to the single
+ * eight-cell `date` strip, keeping every printed digit at the same position. Layouts already on `date` stay as they are.
+ */
+export function upgradeFrontFields(
+  front: readonly (Omit<FieldBox, 'key'> & { key: string })[],
+  widthMm = STANDARD_WIDTH_MM,
+  heightMm = STANDARD_HEIGHT_MM,
+): FieldBox[] {
+  if (front.some((f) => f.key === 'date')) {
+    return front.filter((f) => f.key !== 'dateFirst' && f.key !== 'dateLast') as FieldBox[];
+  }
+  const first = front.find((f) => f.key === 'dateFirst');
+  if (!first) return front as FieldBox[];
+  const last = front.find((f) => f.key === 'dateLast');
+  const pitch = last && last.xMm > first.xMm ? (last.xMm - first.xMm) / 7 : first.wMm;
+  const wMm = round2(Math.min(Math.max(pitch * 8, 8), widthMm));
+  const xMm = round2(Math.min(Math.max(first.xMm + (first.wMm - pitch) / 2, 0), widthMm - wMm));
+  const hMm = round2(Math.min(Math.max(first.hMm, 1), heightMm));
+  const yMm = round2(Math.min(Math.max(first.yMm, 0), heightMm - hMm));
+  const dateField: FieldBox = {
+    ...first,
+    key: 'date',
+    xMm,
+    yMm,
+    wMm,
+    hMm,
+    align: 'center',
+    rotationDeg: 0,
+  };
+  return front.flatMap((f): FieldBox[] => {
+    if (f.key === 'dateFirst') return [dateField];
+    if (f.key === 'dateLast') return [];
+    return [f as FieldBox];
+  });
 }
 
 /** A made-up cheque used for the test print and the layout editor's sample view. */

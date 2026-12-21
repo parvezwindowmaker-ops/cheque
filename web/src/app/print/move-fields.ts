@@ -1,4 +1,4 @@
-import type { FieldBox } from '@chequeleaf/shared';
+import { upgradeFrontFields, type FieldBox } from '@chequeleaf/shared';
 import { FIELD_LABELS } from '../layouts/field-labels';
 
 /** Something the user can take hold of on the cheque: one detail, which may be made of more than one field. */
@@ -30,28 +30,31 @@ export function moveFields(
   return fields.map((f) => (keys.includes(f.key) ? { ...f, xMm: round(f.xMm + dx), yMm: round(f.yMm + dy) } : f));
 }
 
-/** The handles for one side of a layout. The date is one handle, although it is stored as its first and last digit. */
+/** Resizes one field from its bottom-right corner, keeping its top-left anchored and staying inside the leaf. */
+export function resizeField(
+  fields: FieldBox[], key: string, dwMm: number, dhMm: number, widthMm: number, heightMm: number,
+): FieldBox[] {
+  const minW = Math.min(key === 'date' ? 16 : 2, widthMm);
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return fields.map((f) => {
+    if (f.key !== key) return f;
+    const wMm = round(Math.min(Math.max(f.wMm + dwMm, minW), widthMm - f.xMm));
+    const hMm = round(Math.min(Math.max(f.hMm + dhMm, 2), heightMm - f.yMm));
+    return { ...f, wMm, hMm };
+  });
+}
+
+/** The handles for one side of a layout: one handle for each enabled detail. */
 export function handlesFor(fields: FieldBox[], side: 'front' | 'back'): MoveHandle[] {
-  const handles: MoveHandle[] = [];
-  const last = side === 'front' ? fields.find((f) => f.key === 'dateLast') : undefined;
-  for (const f of fields) {
-    if (side === 'front' && f.key === 'dateLast') continue;
-    if (!f.enabled) continue;
-    if (side === 'front' && f.key === 'dateFirst' && last) {
-      const xMm = Math.min(f.xMm, last.xMm);
-      const yMm = Math.min(f.yMm, last.yMm);
-      handles.push({
-        key: 'date', label: 'Date', keys: ['dateFirst', 'dateLast'], xMm, yMm,
-        wMm: Math.max(f.xMm, last.xMm) + f.wMm - xMm,
-        hMm: Math.max(f.yMm, last.yMm) + f.hMm - yMm,
-        rotationDeg: 0,
-      });
-      continue;
-    }
-    handles.push({
-      key: f.key, label: FIELD_LABELS[f.key] ?? f.key, keys: [f.key],
-      xMm: f.xMm, yMm: f.yMm, wMm: f.wMm, hMm: f.hMm, rotationDeg: f.rotationDeg,
-    });
-  }
-  return handles;
+  const list = side === 'front' ? upgradeFrontFields(fields) : fields;
+  return list.filter((f) => f.enabled).map((f) => ({
+    key: f.key,
+    label: FIELD_LABELS[f.key] ?? f.key,
+    keys: [f.key],
+    xMm: f.xMm,
+    yMm: f.yMm,
+    wMm: f.wMm,
+    hMm: f.hMm,
+    rotationDeg: f.rotationDeg,
+  }));
 }

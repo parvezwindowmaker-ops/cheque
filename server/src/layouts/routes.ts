@@ -1,4 +1,6 @@
-import { DESIGN_KEYS, FONTS, READY_LAYOUTS, defaultFields, readyLayoutFields, type FieldBox, type Layout } from '@chequeleaf/shared';
+import {
+  DESIGN_KEYS, FONTS, READY_LAYOUTS, defaultFields, readyLayoutFields, upgradeFrontFields, type FieldBox, type Layout,
+} from '@chequeleaf/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { inTransaction } from '../db.js';
@@ -63,7 +65,7 @@ const toLayout = (r: Row): Layout => ({
   font: r.font,
   offsetXMm: r.offset_x_mm,
   offsetYMm: r.offset_y_mm,
-  front: JSON.parse(r.front) as FieldBox[],
+  front: upgradeFrontFields(JSON.parse(r.front) as FieldBox[], r.width_mm, r.height_mm),
   back: JSON.parse(r.back) as FieldBox[],
   design: r.design,
   hasFrontImage: r.front_image !== null,

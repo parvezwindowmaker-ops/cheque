@@ -24,7 +24,7 @@ describe('the ready-made layout', () => {
       name: STANDARD_LAYOUT_NAME, isDefault: true, widthMm: 202, heightMm: 92, font: 'Arial',
       offsetXMm: 0, offsetYMm: 0, design: 'standard', hasFrontImage: false, hasBackImage: false,
     });
-    expect(list[0].front.map((f) => f.key)).toEqual(['payee', 'dateFirst', 'dateLast', 'words1', 'words2', 'figures', 'crossing']);
+    expect(list[0].front.map((f) => f.key)).toEqual(['payee', 'date', 'words1', 'words2', 'figures', 'crossing']);
     expect(list[0].back).toHaveLength(7);
   });
 
@@ -101,6 +101,28 @@ describe('the ready-made layout', () => {
       expect(list[0].offsetXMm).toBe(1.5);
       // Every layout made before designs existed started from the standard positions.
       expect(list[0].design).toBe('standard');
+    });
+
+    it('combines old dateFirst and dateLast boxes into one eight-cell date strip on upgrade', async () => {
+      const { app, dataDir } = await makeApp();
+      const s = await registerAndLogin(app, 'owner');
+      const [seeded]: Layout[] = (await app.inject({ method: 'GET', url: '/api/layouts', headers: authHeaders(s) })).json();
+      await app.close();
+
+      const db = new DatabaseSync(join(dataDir, 'chequeleaf.db'));
+      const legacyFront = seeded.front.flatMap((f) => (f.key === 'date'
+        ? [
+          { ...f, key: 'dateFirst', xMm: 150, yMm: 8, wMm: 5, hMm: 6 },
+          { ...f, key: 'dateLast', xMm: 185, yMm: 8, wMm: 5, hMm: 6 },
+        ]
+        : [f]));
+      db.prepare('UPDATE layouts SET front = ? WHERE id = ?').run(JSON.stringify(legacyFront), seeded.id);
+      db.exec('DELETE FROM schema_version WHERE version > 7');
+      db.close();
+
+      const list = await loginTo(dataDir, 'owner');
+      expect(list[0].front.map((f) => f.key)).toEqual(['payee', 'date', 'words1', 'words2', 'figures', 'crossing']);
+      expect(list[0].front.find((f) => f.key === 'date')).toMatchObject({ xMm: 150, yMm: 8, wMm: 40, hMm: 6 });
     });
   });
 });

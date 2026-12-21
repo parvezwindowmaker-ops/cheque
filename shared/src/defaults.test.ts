@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DESIGN_KEYS, FONTS, READY_LAYOUTS, STANDARD_LAYOUT_NAME, chequeDesign, defaultFields, defaultSettings, readyLayoutFields, sampleCheque,
+  upgradeFrontFields,
 } from './defaults.js';
 import { dateBoxes } from './render.js';
 import type { DesignMark } from './design.js';
@@ -17,7 +18,7 @@ describe('defaults', () => {
 
   it('places every field inside a standard leaf', () => {
     const d = defaultFields(202, 92);
-    expect(d.front.map((f) => f.key)).toEqual(['payee', 'dateFirst', 'dateLast', 'words1', 'words2', 'figures', 'crossing']);
+    expect(d.front.map((f) => f.key)).toEqual(['payee', 'date', 'words1', 'words2', 'figures', 'crossing']);
     expect(d.back.map((f) => f.key)).toEqual(['benName', 'benAccountNo', 'benAccountType', 'benBank', 'benIfsc', 'benMobile', 'billNo']);
     const inside = (f: { xMm: number; yMm: number; wMm: number; hMm: number }) =>
       f.xMm >= 0 && f.xMm + f.wMm <= 202 && f.yMm >= 0 && f.yMm + f.hMm <= 92;
@@ -65,16 +66,14 @@ describe('defaults', () => {
           expect(f.xMm + f.wMm).toBeLessThanOrEqual(ready.widthMm);
           expect(f.yMm + f.hMm).toBeLessThanOrEqual(ready.heightMm);
         }
-        const first = field(front, 'dateFirst');
-        const last = field(front, 'dateLast');
-        // Eight boxes from the first to the last, none overlapping the next.
-        expect((last.xMm - first.xMm) / 7).toBeGreaterThanOrEqual(first.wMm);
-        expect(last.yMm).toBe(first.yMm);
+        const date = field(front, 'date');
+        // Eight boxes inside the date strip, each wide enough for a printed digit.
+        expect(date.wMm / 8).toBeGreaterThanOrEqual(4);
         // Payee, then the two lines of words, from top to bottom; the date above the payee line.
         const payee = field(front, 'payee');
         const words1 = field(front, 'words1');
         const words2 = field(front, 'words2');
-        expect(first.yMm).toBeLessThan(payee.yMm);
+        expect(date.yMm).toBeLessThan(payee.yMm);
         expect(payee.yMm + payee.hMm).toBeLessThanOrEqual(words1.yMm + 0.01);
         expect(words1.yMm + words1.hMm).toBeLessThanOrEqual(words2.yMm + 0.01);
         // The second line of words ends before the figures begin.
@@ -91,6 +90,24 @@ describe('defaults', () => {
       expect(b.front[0].xMm).not.toBe(99);
       expect(a.back).toEqual(defaultFields(202, 92).back);
       expect(readyLayoutFields('no-such-bank')).toBeNull();
+    });
+
+    it('upgrades old two-box date layouts without shifting any digit', () => {
+      const current = defaultFields(202, 92).front;
+      const base = current[1];
+      const legacy = current.flatMap((f) => (f.key === 'date'
+        ? [
+          { ...base, key: 'dateFirst', xMm: 152, yMm: 8, wMm: 5, hMm: 6 },
+          { ...base, key: 'dateLast', xMm: 190, yMm: 8, wMm: 5, hMm: 6 },
+        ]
+        : [f]));
+      const upgraded = upgradeFrontFields(legacy, 202, 92);
+      expect(upgraded.map((f) => f.key)).toEqual(['payee', 'date', 'words1', 'words2', 'figures', 'crossing']);
+      const boxes = dateBoxes(upgraded.find((f) => f.key === 'date')!);
+      const oldPitch = (190 - 152) / 7;
+      boxes.forEach((b, n) => {
+        expect(b.xMm + b.wMm / 2).toBeCloseTo(152 + 2.5 + oldPitch * n, 1);
+      });
     });
   });
 
@@ -138,7 +155,7 @@ describe('defaults', () => {
 
         it('draws the eight date boxes where the date digits print', () => {
           const printed = marks.filter((m) => m.kind === 'rect' && m.w < 6);
-          const digits = dateBoxes(field('dateFirst'), field('dateLast'));
+          const digits = dateBoxes(field('date'));
           expect(printed).toHaveLength(8);
           printed.forEach((m, n) => {
             if (m.kind !== 'rect') throw new Error('not a box');

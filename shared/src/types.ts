@@ -1,4 +1,4 @@
-export type FrontKey = 'payee' | 'dateFirst' | 'dateLast' | 'words1' | 'words2' | 'figures' | 'crossing';
+export type FrontKey = 'payee' | 'date' | 'words1' | 'words2' | 'figures' | 'crossing';
 export type BackKey = 'benName' | 'benAccountNo' | 'benAccountType' | 'benBank' | 'benIfsc' | 'benMobile' | 'billNo';
 
 /** One printable field on a cheque leaf. All lengths are millimetres from the leaf's top-left corner. */

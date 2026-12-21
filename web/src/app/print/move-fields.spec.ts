@@ -1,5 +1,5 @@
 import { defaultFields, type FieldBox } from '@chequeleaf/shared';
-import { handlesFor, moveFields } from './move-fields';
+import { handlesFor, moveFields, resizeField } from './move-fields';
 
 const front = (): FieldBox[] => defaultFields(202, 92).front;
 const box = (fields: FieldBox[], key: string) => fields.find((f) => f.key === key)!;
@@ -31,10 +31,10 @@ describe('moveFields', () => {
 
   it('moves fields that belong together by the same distance, so their spacing is kept', () => {
     const before = front();
-    const gap = box(before, 'dateLast').xMm - box(before, 'dateFirst').xMm;
-    const after = moveFields(before, ['dateFirst', 'dateLast'], 500, 0, 202, 92);
-    expect(box(after, 'dateLast').xMm - box(after, 'dateFirst').xMm).toBe(gap);
-    expect(box(after, 'dateLast').xMm + box(after, 'dateLast').wMm).toBe(202);
+    const gap = box(before, 'words2').yMm - box(before, 'words1').yMm;
+    const after = moveFields(before, ['words1', 'words2'], 0, 500, 202, 92);
+    expect(box(after, 'words2').yMm - box(after, 'words1').yMm).toBe(gap);
+    expect(box(after, 'words2').yMm + box(after, 'words2').hMm).toBe(92);
   });
 
   it('does not change the list it was given', () => {
@@ -54,19 +54,28 @@ describe('handlesFor', () => {
     ]);
   });
 
-  it('stretches the date handle from the first digit to the last', () => {
+  it('gives the date handle the full width of the eight-box date strip', () => {
     const fields = front();
     const date = handlesFor(fields, 'front').find((h) => h.key === 'date')!;
-    const first = box(fields, 'dateFirst');
-    const last = box(fields, 'dateLast');
-    expect(date.keys).toEqual(['dateFirst', 'dateLast']);
-    expect(date.xMm).toBe(first.xMm);
-    expect(date.xMm + date.wMm).toBe(last.xMm + first.wMm);
+    const dateField = box(fields, 'date');
+    expect(date.keys).toEqual(['date']);
+    expect(date.xMm).toBe(dateField.xMm);
+    expect(date.wMm).toBe(dateField.wMm);
   });
 
   it('leaves out fields that are switched off', () => {
-    const fields = front().map((f) => (f.key === 'words2' || f.key === 'dateFirst' ? { ...f, enabled: false } : f));
+    const fields = front().map((f) => (f.key === 'words2' || f.key === 'date' ? { ...f, enabled: false } : f));
     expect(handlesFor(fields, 'front').map((h) => h.key)).toEqual(['payee', 'words1', 'figures', 'crossing']);
+  });
+
+  it('resizes the date strip while keeping it at least 16 mm wide and on the leaf', () => {
+    const before = front();
+    const wider = resizeField(before, 'date', 4, 1, 202, 92);
+    expect(box(wider, 'date')).toMatchObject({ xMm: 152, wMm: 48, hMm: 7 });
+    const clamped = resizeField(before, 'date', 200, 0, 202, 92);
+    expect(box(clamped, 'date')).toMatchObject({ xMm: 152, wMm: 50 });
+    const narrow = resizeField(before, 'date', -200, 0, 202, 92);
+    expect(box(narrow, 'date').wMm).toBe(16);
   });
 
   it('gives the back one handle for each field', () => {

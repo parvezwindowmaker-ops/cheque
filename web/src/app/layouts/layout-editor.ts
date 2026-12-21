@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  FONTS, NO_DESIGN, READY_LAYOUTS, buildPrintItems, chequeDesign, dateBoxes, defaultSettings, sampleCheque,
+  FONTS, NO_DESIGN, READY_LAYOUTS, buildPrintItems, chequeDesign, defaultSettings, sampleCheque,
   type FieldBox, type Layout, type PrintItem, type Settings,
 } from '@chequeleaf/shared';
 import { firstValueFrom } from 'rxjs';
@@ -82,10 +82,6 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
               [widthMm]="l.widthMm" [heightMm]="l.heightMm" [font]="l.font" [unit]="pxPerMm() + 'px'"
               [imageUrl]="imageUrl()" [design]="design()" [items]="sampleItems()"
             >
-              @for (g of ghostDates(); track $index) {
-                <div class="ghost" [style.left.px]="g.xMm * pxPerMm()" [style.top.px]="g.yMm * pxPerMm()"
-                  [style.width.px]="g.wMm * pxPerMm()" [style.height.px]="g.hMm * pxPerMm()"></div>
-              }
               @for (f of fields(); track f.key) {
                 <button
                   type="button" class="box" [attr.data-key]="f.key"
@@ -96,6 +92,11 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
                   [attr.aria-label]="label(f.key)" [attr.aria-pressed]="f.key === selectedKey()"
                   (click)="selectedKey.set(f.key)" (pointerdown)="startDrag($event, f, 'move')" (keydown)="nudgeField($event, f)"
                 >
+                  @if (f.key === 'date') {
+                    <span class="date-cells" aria-hidden="true">
+                      @for (_ of dateCells; track $index) { <span></span> }
+                    </span>
+                  }
                   <span class="tag">{{ label(f.key) }}</span>
                   <span class="grip" (pointerdown)="startDrag($event, f, 'resize')"></span>
                 </button>
@@ -115,32 +116,47 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
           <aside class="card panel">
             @if (selected(); as f) {
               <h2>{{ label(f.key) }}</h2>
-              @if (f.key === 'dateLast') {
-                <p class="muted">The six digits between the first and last box are spaced evenly. Size and style follow the first digit.</p>
-              } @else {
-                <label class="check">
-                  <input type="checkbox" data-test="field-enabled" [checked]="f.enabled" #en (change)="setEnabled(f, en.checked)" /> Print this field
-                </label>
-                <label class="field"><span>Font size, pt</span>
-                  <input type="number" min="6" max="36" step="0.5" [value]="f.fontPt" #pt (change)="patchField(f.key, { fontPt: limit(pt.valueAsNumber, 6, 36, f.fontPt) })" />
-                </label>
-                <label class="check"><input type="checkbox" [checked]="f.bold" #b (change)="patchField(f.key, { bold: b.checked })" /> Bold</label>
-                @if (f.key !== 'dateFirst') {
-                  <label class="field"><span>Alignment</span>
-                    <select #al (change)="setAlign(f.key, al.value)">
-                      <option value="left" [selected]="f.align === 'left'">Left</option>
-                      <option value="center" [selected]="f.align === 'center'">Centre</option>
-                      <option value="right" [selected]="f.align === 'right'">Right</option>
-                    </select>
-                  </label>
-                }
-                @if (f.key === 'crossing') {
-                  <label class="field"><span>Angle, degrees</span>
-                    <input type="number" min="-90" max="90" step="1" [value]="f.rotationDeg" #an (change)="patchField(f.key, { rotationDeg: limit(an.valueAsNumber, -90, 90, f.rotationDeg) })" />
-                  </label>
-                }
+              @if (f.key === 'date') {
+                <p class="muted">Eight equal boxes (DDMMYYYY). Drag the corner or change Width to match your cheque's 8 date boxes.</p>
               }
-              <p class="muted mono">x {{ f.xMm }} · y {{ f.yMm }} · {{ f.wMm }} × {{ f.hMm }} mm</p>
+              <label class="check">
+                <input type="checkbox" data-test="field-enabled" [checked]="f.enabled" #en (change)="setEnabled(f, en.checked)" /> Print this field
+              </label>
+              <label class="field"><span>Font size, pt</span>
+                <input type="number" min="6" max="36" step="0.5" [value]="f.fontPt" #pt (change)="patchField(f.key, { fontPt: limit(pt.valueAsNumber, 6, 36, f.fontPt) })" />
+              </label>
+              <label class="check"><input type="checkbox" [checked]="f.bold" #b (change)="patchField(f.key, { bold: b.checked })" /> Bold</label>
+              @if (f.key !== 'date') {
+                <label class="field"><span>Alignment</span>
+                  <select #al (change)="setAlign(f.key, al.value)">
+                    <option value="left" [selected]="f.align === 'left'">Left</option>
+                    <option value="center" [selected]="f.align === 'center'">Centre</option>
+                    <option value="right" [selected]="f.align === 'right'">Right</option>
+                  </select>
+                </label>
+              }
+              @if (f.key === 'crossing') {
+                <label class="field"><span>Angle, degrees</span>
+                  <input type="number" min="-90" max="90" step="1" [value]="f.rotationDeg" #an (change)="patchField(f.key, { rotationDeg: limit(an.valueAsNumber, -90, 90, f.rotationDeg) })" />
+                </label>
+              }
+              <div class="dims">
+                <label class="field"><span>Left, mm</span>
+                  <input type="number" min="0" [max]="l.widthMm" step="0.5" data-test="field-x" [value]="f.xMm" #fx (change)="setBox(f, { xMm: fx.valueAsNumber })" />
+                </label>
+                <label class="field"><span>Top, mm</span>
+                  <input type="number" min="0" [max]="l.heightMm" step="0.5" data-test="field-y" [value]="f.yMm" #fy (change)="setBox(f, { yMm: fy.valueAsNumber })" />
+                </label>
+                <label class="field"><span>Width, mm</span>
+                  <input type="number" [min]="minWidth(f.key)" [max]="l.widthMm" step="0.5" data-test="field-w" [value]="f.wMm" #fw (change)="setBox(f, { wMm: fw.valueAsNumber })" />
+                </label>
+                <label class="field"><span>Height, mm</span>
+                  <input type="number" min="2" [max]="l.heightMm" step="0.5" data-test="field-h" [value]="f.hMm" #fh (change)="setBox(f, { hMm: fh.valueAsNumber })" />
+                </label>
+              </div>
+              @if (f.key === 'date') {
+                <p class="muted mono">{{ cellWidth(f) }} mm per digit box</p>
+              }
             } @else {
               <h2>Fields</h2>
               <p class="muted">Select a box on the cheque to change its size, style or switch it off.</p>
@@ -198,7 +214,10 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
     .box:hover, .box:focus-visible { z-index: 3; }
     .box.off .tag { background: var(--ink-soft); }
     .grip { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: var(--surface); border: 1px solid var(--accent); cursor: nwse-resize; }
-    .ghost { position: absolute; border: 1px dashed var(--accent); opacity: 0.6; pointer-events: none; }
+    .date-cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); pointer-events: none; }
+    .date-cells span + span { border-left: 1px dashed var(--accent); opacity: 0.65; }
+    .box.off .date-cells span + span { border-color: var(--ink-soft); }
+    .dims { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .test-print { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; max-width: 420px; text-align: right; }
   `,
 })
@@ -211,6 +230,7 @@ export class LayoutEditor implements OnInit {
   private readonly measure = inject(TextMeasure);
 
   protected readonly fonts = FONTS;
+  protected readonly dateCells = [0, 1, 2, 3, 4, 5, 6, 7];
   /** The printed designs a layout can show behind its front, and a plain leaf. */
   protected readonly designs = [...READY_LAYOUTS.map(({ key, name }) => ({ key, name })), { key: NO_DESIGN, name: 'None (plain leaf)' }];
   protected readonly layout = signal<Layout | null>(null);
@@ -248,13 +268,6 @@ export class LayoutEditor implements OnInit {
   protected readonly design = computed(() => {
     const l = this.layout();
     return l && this.side() === 'front' && !this.hasPicture() ? chequeDesign(l.design) : null;
-  });
-  /** Where the six middle date digits fall, between the first and last box. */
-  protected readonly ghostDates = computed(() => {
-    if (this.side() !== 'front') return [];
-    const first = this.fields().find((f) => f.key === 'dateFirst');
-    const last = this.fields().find((f) => f.key === 'dateLast');
-    return first && last && first.enabled ? dateBoxes(first, last).slice(1, 7) : [];
   });
   protected readonly sampleItems = computed<PrintItem[]>(() => (this.showSample() ? this.buildSample(true) : []));
 
@@ -310,8 +323,28 @@ export class LayoutEditor implements OnInit {
 
   protected setEnabled(field: FieldBox, enabled: boolean): void {
     this.patchField(field.key, { enabled });
-    // The date is one field shown as two boxes.
-    if (field.key === 'dateFirst') this.patchField('dateLast', { enabled });
+  }
+
+  protected minWidth(key: string): number {
+    const l = this.layout();
+    return Math.min(key === 'date' ? 16 : 2, l?.widthMm ?? 16);
+  }
+
+  protected cellWidth(field: FieldBox): number {
+    return Math.round((field.wMm / 8) * 100) / 100;
+  }
+
+  protected setBox(field: FieldBox, change: Partial<Pick<FieldBox, 'xMm' | 'yMm' | 'wMm' | 'hMm'>>): void {
+    const l = this.layout();
+    if (!l) return;
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const minW = this.minWidth(field.key);
+    const wMm = round2(this.limit(change.wMm ?? field.wMm, minW, l.widthMm, field.wMm));
+    const hMm = round2(this.limit(change.hMm ?? field.hMm, 2, l.heightMm, field.hMm));
+    const xMm = round2(this.limit(change.xMm ?? field.xMm, 0, l.widthMm - wMm, field.xMm));
+    const yMm = round2(this.limit(change.yMm ?? field.yMm, 0, l.heightMm - hMm, field.yMm));
+    const clamped = clampBox({ ...field, xMm, yMm, wMm, hMm }, l.widthMm, l.heightMm);
+    this.patchField(field.key, { xMm: clamped.xMm, yMm: clamped.yMm, wMm: clamped.wMm, hMm: clamped.hMm });
   }
 
   protected setAlign(key: string, value: string): void {
@@ -351,6 +384,13 @@ export class LayoutEditor implements OnInit {
     event.preventDefault();
     this.selectedKey.set(field.key);
     const current = this.fields().find((f) => f.key === field.key) ?? field;
+    if (event.shiftKey) {
+      const minW = this.minWidth(field.key);
+      const wMm = Math.min(Math.max(minW, current.wMm + move[0] * STEP_MM), l.widthMm - current.xMm);
+      const hMm = Math.min(Math.max(2, current.hMm + move[1] * STEP_MM), l.heightMm - current.yMm);
+      this.patchField(field.key, { wMm: Math.round(wMm * 100) / 100, hMm: Math.round(hMm * 100) / 100 });
+      return;
+    }
     const moved = clampBox(
       { ...current, xMm: current.xMm + move[0] * STEP_MM, yMm: current.yMm + move[1] * STEP_MM }, l.widthMm, l.heightMm,
     );
@@ -372,10 +412,14 @@ export class LayoutEditor implements OnInit {
     const dx = snapMm(event.clientX - a.startX, this.pxPerMm());
     const dy = snapMm(event.clientY - a.startY, this.pxPerMm());
     if (dx === 0 && dy === 0) return;
-    const next = a.mode === 'move'
-      ? { ...a.from, xMm: a.from.xMm + dx, yMm: a.from.yMm + dy }
-      : { ...a.from, wMm: Math.max(2, a.from.wMm + dx), hMm: Math.max(2, a.from.hMm + dy) };
-    const { xMm, yMm, wMm, hMm } = clampBox(next, l.widthMm, l.heightMm);
+    if (a.mode === 'resize') {
+      const minW = this.minWidth(a.key);
+      const wMm = Math.round(Math.min(Math.max(minW, a.from.wMm + dx), l.widthMm - a.from.xMm) * 100) / 100;
+      const hMm = Math.round(Math.min(Math.max(2, a.from.hMm + dy), l.heightMm - a.from.yMm) * 100) / 100;
+      this.patchField(a.key, { wMm, hMm });
+      return;
+    }
+    const { xMm, yMm, wMm, hMm } = clampBox({ ...a.from, xMm: a.from.xMm + dx, yMm: a.from.yMm + dy }, l.widthMm, l.heightMm);
     this.patchField(a.key, { xMm, yMm, wMm, hMm });
   }
 

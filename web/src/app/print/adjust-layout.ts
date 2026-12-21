@@ -5,7 +5,7 @@ import { CropPicture } from '../layouts/crop-picture';
 import { snapMm } from '../layouts/geometry';
 import { LayoutsApi, type Side } from '../layouts/layouts-api';
 import { ChequeCanvas } from './cheque-canvas';
-import { handlesFor, moveFields, type MoveHandle } from './move-fields';
+import { handlesFor, moveFields, resizeField, type MoveHandle } from './move-fields';
 import { TextMeasure } from './text-measure';
 
 const STEP_MM = 0.5;
@@ -42,7 +42,7 @@ interface Draft {
       </div>
     } @else {
       <div class="notice bar">
-        <span>Drag a detail to where it belongs on the cheque. Arrow keys move it 0.5 mm.</span>
+        <span>Drag a detail to where it belongs on the cheque (drag the date's corner to match its 8 boxes). Arrow keys move it 0.5 mm.</span>
         <span class="grow"></span>
         <span class="acts">
           <label class="btn btn-small">
@@ -68,8 +68,16 @@ interface Draft {
               [style.width.px]="h.wMm * unit()" [style.height.px]="h.hMm * unit()"
               [style.transform]="'rotate(' + h.rotationDeg + 'deg)'"
               [attr.aria-label]="'Move ' + h.label"
-              (pointerdown)="startDrag($event, h)" (focus)="selectedKey.set(h.key)" (keydown)="nudge($event, h)"
-            ><span class="tag">{{ h.label }}</span></button>
+              (pointerdown)="startDrag($event, h, 'move')" (focus)="selectedKey.set(h.key)" (keydown)="nudge($event, h)"
+            >
+              @if (h.key === 'date') {
+                <span class="date-cells" aria-hidden="true">
+                  @for (_ of dateCells; track $index) { <span></span> }
+                </span>
+                <span class="grip" data-test="resize-date" (pointerdown)="startDrag($event, h, 'resize')"></span>
+              }
+              <span class="tag">{{ h.label }}</span>
+            </button>
           }
         </cl-cheque-canvas>
       </div>
@@ -106,6 +114,9 @@ interface Draft {
       background: var(--accent); color: var(--accent-ink); border-radius: 2px 2px 0 0; pointer-events: none; opacity: 0;
     }
     .handle:hover .tag, .handle.selected .tag, .handle:focus-visible .tag { opacity: 1; }
+    .date-cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); pointer-events: none; }
+    .date-cells span + span { border-left: 1px dashed var(--accent); opacity: 0.65; }
+    .grip { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: var(--surface); border: 1px solid var(--accent); cursor: nwse-resize; }
     .shift { align-self: stretch; }
     p { margin: 0; }
   `,
@@ -142,8 +153,9 @@ export class AdjustLayout {
   protected readonly cropUrl = signal<string | null>(null);
   protected readonly cropMime = signal<'image/jpeg' | 'image/png'>('image/jpeg');
   /** The layout and side the picture being cropped was chosen for. */
+  protected readonly dateCells = [0, 1, 2, 3, 4, 5, 6, 7];
   private cropFor: { id: number; side: Side } = { id: 0, side: 'front' };
-  private active: { keys: string[]; startX: number; startY: number; from: FieldBox[] } | null = null;
+  private active: { key: string; keys: string[]; mode: 'move' | 'resize'; startX: number; startY: number; from: FieldBox[] } | null = null;
 
   protected readonly sideName = computed(() => (this.side() === 'front' ? 'your cheque' : 'the back'));
   /** The leaf's printed lines, shown behind the front until a picture is added. */
@@ -169,11 +181,17 @@ export class AdjustLayout {
     this.draft.update((d) => ({ ...d, [this.side()]: moveFields(from, keys, dxMm, dyMm, l.widthMm, l.heightMm), dirty: true }));
   }
 
-  protected startDrag(event: PointerEvent, handle: MoveHandle): void {
+  private resize(key: string, from: FieldBox[], dwMm: number, dhMm: number): void {
+    const l = this.layout();
+    this.draft.update((d) => ({ ...d, [this.side()]: resizeField(from, key, dwMm, dhMm, l.widthMm, l.heightMm), dirty: true }));
+  }
+
+  protected startDrag(event: PointerEvent, handle: MoveHandle, mode: 'move' | 'resize' = 'move'): void {
+    event.stopPropagation();
     // The handle keeps receiving the pointer until the button is released, so the drag also ends when that happens outside the cheque.
     (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
     this.selectedKey.set(handle.key);
-    this.active = { keys: handle.keys, startX: event.clientX, startY: event.clientY, from: this.draft()[this.side()] };
+    this.active = { key: handle.key, keys: handle.keys, mode, startX: event.clientX, startY: event.clientY, from: this.draft()[this.side()] };
   }
 
   protected drag(event: PointerEvent): void {
@@ -183,6 +201,10 @@ export class AdjustLayout {
     const dy = snapMm(event.clientY - a.startY, this.unit());
     // Nothing is touched until the pointer has travelled at least half a millimetre, so a plain click changes nothing.
     if (dx === 0 && dy === 0 && this.draft()[this.side()] === a.from) return;
+    if (a.mode === 'resize') {
+      this.resize(a.key, a.from, dx, dy);
+      return;
+    }
     this.move(a.keys, a.from, dx, dy);
   }
 
@@ -195,6 +217,10 @@ export class AdjustLayout {
     if (!by) return;
     event.preventDefault();
     this.selectedKey.set(handle.key);
+    if (event.shiftKey && handle.key === 'date') {
+      this.resize(handle.key, this.draft()[this.side()], by[0] * STEP_MM, by[1] * STEP_MM);
+      return;
+    }
     this.move(handle.keys, this.draft()[this.side()], by[0] * STEP_MM, by[1] * STEP_MM);
   }
 

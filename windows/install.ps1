@@ -394,12 +394,28 @@ param(
   }
 
   function Stop-ChequeLeaf {
-    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+    $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    $wasRunning = $task -and $task.State -eq 'Running'
+    $port = (Get-CheckAddress).Port
+    $portNodes = if ($wasRunning) {
+      $nodeIds = @(Get-Process -Name node -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.Id })
+      @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+          Where-Object { $nodeIds -contains [int]$_.OwningProcess } |
+          ForEach-Object { [int]$_.OwningProcess })
+    } else { @() }
+    if ($task) {
       Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     }
-    # Ending the task ends cmd.exe, which may leave node.exe running, so stop that by its path.
-    foreach ($process in Get-OurProcesses) { Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue }
-    for ($i = 0; $i -lt 20 -and @(Get-OurProcesses).Count; $i++) { Start-Sleep -Milliseconds 500 }
+    # Ending the task ends cmd.exe, which may leave node.exe running, so stop that by its path or port.
+    $ids = @((Get-OurProcesses) | ForEach-Object { [int]$_.ProcessId }) + $portNodes | Select-Object -Unique
+    foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    for ($i = 0; $i -lt 20; $i++) {
+      $stillOurs = @(Get-OurProcesses).Count -gt 0
+      $stillListening = $wasRunning -and @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+          Where-Object { $ids -contains [int]$_.OwningProcess }).Count -gt 0
+      if (-not $stillOurs -and -not $stillListening) { break }
+      Start-Sleep -Milliseconds 500
+    }
   }
 
   # The task runs ChequeLeaf as Local Service (a Windows account with few rights and no desktop, so no window can

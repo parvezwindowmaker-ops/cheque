@@ -105,7 +105,7 @@ Setting up a layout:
 3. **Size.** Enter the leaf's real width and height in millimetres. Default 202 × 92 mm, the standard Indian cheque size.
 4. **Place the fields** by dragging and resizing boxes on the picture:
    - Payee name
-   - Date: eight digit positions (DDMMYYYY). The user places the first and last digit box; the six between are spaced evenly.
+   - Date: one resizable eight-cell strip (DDMMYYYY) divided evenly into eight digit boxes. (Changed 21 December 2026 from separate first- and last-digit boxes.)
    - Amount in words, line 1
    - Amount in words, line 2
    - Amount in figures
@@ -218,7 +218,7 @@ Several unprinted cheques that use the same layout can be selected and printed i
 
 **Adjusting the position while printing** (owner's request, added 2 December 2026). The print screen has an "Adjust position" button, so the owner does not have to leave for the layout screen:
 
-- The selected cheque's own details are shown on the uploaded picture of the leaf, each with a handle. Dragging a handle, or pressing the arrow keys on it (0.5 mm a press), moves that detail. The date moves as one piece; its spacing and every field's size and style stay a matter for the layout screen.
+- The selected cheque's own details are shown on the uploaded picture of the leaf, each with a handle. Dragging a handle, or pressing the arrow keys on it (0.5 mm a press), moves that detail. The date moves as one eight-cell strip and its corner can also be dragged here to match the spacing of the leaf's eight date boxes; every field's font size and style stay on the layout screen. (Updated 21 December 2026.)
 - A picture of the cheque can be uploaded or replaced here, with the same crop step as on the layout screen. When the layout has no picture, the print screen says so and offers to add one.
 - Arrows shift the whole print for a printer that lands a little off. This is the layout's fine adjustment (7.3): it moves what reaches paper, not what is drawn over the picture.
 - "Save positions" saves to the layout, so every cheque printed with that layout follows; there is no per-cheque position (call). Printing is held until the changes are saved or cancelled, so what is printed is always what is saved.

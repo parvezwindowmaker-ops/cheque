@@ -1,16 +1,19 @@
 import { amountToWords, formatFigures } from './amount.js';
 import { dateDigits } from './date.js';
+import { upgradeFrontFields } from './defaults.js';
 import type { ChequeInput, FieldBox, Layout, MeasureMm, PrintItem, PrintWarning, Settings } from './types.js';
 
 type Box = { xMm: number; yMm: number; wMm: number; hMm: number };
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** The eight date boxes, spaced evenly from the first digit's box to the last digit's box. */
-export function dateBoxes(first: FieldBox, last: FieldBox): Box[] {
+/** The eight equal digit boxes (DDMMYYYY) inside the layout's date strip. */
+export function dateBoxes(date: Pick<FieldBox, 'xMm' | 'yMm' | 'wMm' | 'hMm'>): Box[] {
+  const cellW = date.wMm / 8;
   return Array.from({ length: 8 }, (_, n) => ({
-    xMm: first.xMm + ((last.xMm - first.xMm) * n) / 7,
-    yMm: first.yMm + ((last.yMm - first.yMm) * n) / 7,
-    wMm: first.wMm,
-    hMm: first.hMm,
+    xMm: round2(date.xMm + cellW * n),
+    yMm: date.yMm,
+    wMm: round2(cellW),
+    hMm: date.hMm,
   }));
 }
 
@@ -90,7 +93,8 @@ export function buildPrintItems(input: {
     return { items, warnings, blocked };
   }
 
-  const field = (key: string) => layout.front.find((f) => f.key === key);
+  const front = upgradeFrontFields(layout.front, layout.widthMm, layout.heightMm);
+  const field = (key: string) => front.find((f) => f.key === key);
   const on = (f: FieldBox | undefined): f is FieldBox => f !== undefined && f.enabled;
 
   const payee = field('payee');
@@ -101,15 +105,16 @@ export function buildPrintItems(input: {
     add(payee, text);
   }
 
-  const dateFirst = field('dateFirst');
-  const dateLast = field('dateLast');
-  if (on(dateFirst) && dateLast) {
+  const date = field('date');
+  if (on(date)) {
     const digits = dateDigits(cheque.date);
-    dateBoxes(dateFirst, dateLast).forEach((box, n) => {
-      add(dateFirst, digits[n], {
+    dateBoxes(date).forEach((box, n) => {
+      add(date, digits[n], {
         key: `date${n}`,
         xMm: box.xMm + layout.offsetXMm,
         yMm: box.yMm + layout.offsetYMm,
+        wMm: box.wMm,
+        hMm: box.hMm,
         align: 'center',
       });
     });

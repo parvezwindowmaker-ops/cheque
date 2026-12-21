@@ -111,8 +111,20 @@ describe('AdjustLayout', () => {
     await open();
     await dragBy('date', -20, 8);
     const body = await savedBody();
-    expect(field(body, 'dateFirst')).toMatchObject({ xMm: 147, yMm: 10 });
-    expect(field(body, 'dateLast')).toMatchObject({ xMm: 185, yMm: 10 });
+    expect(field(body, 'date')).toMatchObject({ xMm: 147, yMm: 10, wMm: 44, hMm: 6 });
+  });
+
+  it('resizes the eight-box date strip from its corner grip so digit spacing updates live', async () => {
+    await open();
+    expect(el().querySelectorAll('.handle[data-key="date"] .date-cells span')).toHaveLength(8);
+    const grip = find<HTMLElement>('resize-date')!;
+    // Shrink width by 4 mm (16 px at 4 px/mm): 44 mm -> 40 mm (5 mm per digit box).
+    grip.dispatchEvent(pointer('pointerdown', 200, 100));
+    stage().dispatchEvent(pointer('pointermove', 184, 100));
+    stage().dispatchEvent(pointer('pointerup', 184, 100));
+    await settle();
+    const body = await savedBody();
+    expect(field(body, 'date')).toMatchObject({ xMm: 152, yMm: 8, wMm: 40, hMm: 6 });
   });
 
   it('moves the detail half a millimetre for each arrow key', async () => {

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { upgradeFrontFields } from '@chequeleaf/shared';
 import { seedStandardLayouts } from './layouts/seed.js';
 
 /**
@@ -95,6 +96,17 @@ export const migrations: (string | ((db: DatabaseSync) => void))[] = [
    );`,
   // The printed design shown behind a layout's front on screen. Every layout so far started from the standard positions.
   `ALTER TABLE layouts ADD COLUMN design TEXT NOT NULL DEFAULT 'standard';`,
+  // Combine the old first-digit and last-digit date boxes into one eight-cell date strip, keeping every digit where it was.
+  (db) => {
+    const rows = db.prepare('SELECT id, width_mm, height_mm, front FROM layouts').all() as {
+      id: number; width_mm: number; height_mm: number; front: string;
+    }[];
+    const update = db.prepare('UPDATE layouts SET front = ? WHERE id = ?');
+    for (const row of rows) {
+      const next = JSON.stringify(upgradeFrontFields(JSON.parse(row.front), row.width_mm, row.height_mm));
+      if (next !== row.front) update.run(next, row.id);
+    }
+  },
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

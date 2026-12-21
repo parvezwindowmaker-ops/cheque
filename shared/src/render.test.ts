@@ -15,8 +15,7 @@ function makeLayout(change?: (fields: Record<string, FieldBox>, layout: Layout) 
   [...front, ...back].forEach((f) => { byKey[f.key] = f; });
   byKey.words1.wMm = 60;
   byKey.words2.wMm = 50;
-  Object.assign(byKey.dateFirst, { xMm: 150, wMm: 5 });
-  Object.assign(byKey.dateLast, { xMm: 185, wMm: 5 });
+  Object.assign(byKey.date, { xMm: 150, wMm: 40 });
   change?.(byKey, layout);
   return layout;
 }
@@ -50,6 +49,7 @@ describe('buildPrintItems, front', () => {
     expect(get(r, 'words2')?.text).toBe('Nine Hundred Eight Only/-');
     expect(digits.map((n) => get(r, `date${n}`)?.text)).toEqual(['0', '5', '0', '1', '2', '0', '2', '6']);
     expect(digits.map((n) => get(r, `date${n}`)?.xMm)).toEqual([150, 155, 160, 165, 170, 175, 180, 185]);
+    expect(digits.every((n) => get(r, `date${n}`)?.wMm === 5 && get(r, `date${n}`)?.align === 'center')).toBe(true);
     expect(get(r, 'crossing')).toMatchObject({ kind: 'crossing', text: 'A/c Payee', rotationDeg: -30 });
     expect(r.warnings).toEqual([]);
     expect(r.blocked).toBe(false);
@@ -161,11 +161,9 @@ describe('breakWords', () => {
 });
 
 describe('dateBoxes', () => {
-  it('spaces eight boxes evenly from the first to the last', () => {
-    const first = { xMm: 10, yMm: 5, wMm: 4, hMm: 6 } as FieldBox;
-    const last = { xMm: 45, yMm: 5, wMm: 4, hMm: 6 } as FieldBox;
-    const boxes = dateBoxes(first, last);
+  it('divides the date strip into eight equal digit boxes', () => {
+    const boxes = dateBoxes({ xMm: 10, yMm: 5, wMm: 40, hMm: 6 });
     expect(boxes.map((b) => b.xMm)).toEqual([10, 15, 20, 25, 30, 35, 40, 45]);
-    expect(boxes.every((b) => b.yMm === 5 && b.wMm === 4 && b.hMm === 6)).toBe(true);
+    expect(boxes.every((b) => b.yMm === 5 && b.wMm === 5 && b.hMm === 6)).toBe(true);
   });
 });

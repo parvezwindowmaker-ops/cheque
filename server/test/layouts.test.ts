@@ -43,7 +43,7 @@ describe('layouts', () => {
       name: 'HDFC', widthMm: 202, heightMm: 92, isDefault: false, font: 'Arial',
       offsetXMm: 0, offsetYMm: 0, design: 'standard', hasFrontImage: false, hasBackImage: false,
     });
-    expect(l.front).toHaveLength(7);
+    expect(l.front).toHaveLength(6);
     expect(l.back).toHaveLength(7);
   });
 
