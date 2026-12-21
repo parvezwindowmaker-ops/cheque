@@ -97,7 +97,7 @@ export function registerChequeRoutes(app: FastifyInstance): void {
   app.delete('/api/cheques/:id', async (request, reply) => {
     const row = own(request);
     // Once a leaf has been printed the entry stays as a record. It can be cancelled instead.
-    if (row.printed_at !== null) {
+    if (row.printed_at !== null || row.status.trim().toLowerCase() === 'printed') {
       throw new HttpError(409, 'printed', 'A printed cheque cannot be deleted. Cancel it instead.');
     }
     db.prepare('DELETE FROM cheques WHERE id = ?').run(row.id);

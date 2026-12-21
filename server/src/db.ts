@@ -107,6 +107,16 @@ export const migrations: (string | ((db: DatabaseSync) => void))[] = [
       if (next !== row.front) update.run(next, row.id);
     }
   },
+  // Repair any existing cheques where `status` and `printed_at` got out of step or had non-standard casing.
+  `UPDATE cheques
+      SET status = CASE
+        WHEN lower(trim(status)) = 'cancelled' THEN 'cancelled'
+        WHEN lower(trim(status)) = 'printed' OR (printed_at IS NOT NULL AND trim(printed_at) <> '') THEN 'printed'
+        ELSE 'not_printed'
+      END;
+   UPDATE cheques
+      SET printed_at = strftime('%Y-%m-%dT%H:%M:%fZ', created_at / 1000.0, 'unixepoch')
+    WHERE status = 'printed' AND (printed_at IS NULL OR trim(printed_at) = '');`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

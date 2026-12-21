@@ -35,6 +35,13 @@ export type ChequeRow = {
   status: string; printed_at: string | null; import_id: number | null;
 };
 
+const normalizeStatus = (r: ChequeRow): Cheque['status'] => {
+  const s = r.status.trim().toLowerCase();
+  if (s === 'cancelled') return 'cancelled';
+  if (s === 'printed' || (r.printed_at !== null && r.printed_at.trim() !== '')) return 'printed';
+  return 'not_printed';
+};
+
 export const toCheque = (r: ChequeRow): Cheque => ({
   id: r.id,
   date: r.date,
@@ -47,7 +54,7 @@ export const toCheque = (r: ChequeRow): Cheque => ({
   billNo: r.bill_no,
   beneficiary: JSON.parse(r.beneficiary) as Beneficiary,
   layoutId: r.layout_id,
-  status: r.status as Cheque['status'],
+  status: normalizeStatus(r),
   printedAt: r.printed_at,
   importId: r.import_id,
 });

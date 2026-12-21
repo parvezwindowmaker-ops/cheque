@@ -107,4 +107,21 @@ describe('RegisterPage', () => {
     await settle();
     expect(link().getAttribute('href')).toBe('/api/reports/printed-cheques.xlsx?q=HP+Power');
   });
+
+  it('marks a cheque as printed directly in the register grid and updates its badge to Printed', async () => {
+    await open([cheque({ id: 1, status: 'not_printed', printedAt: null })]);
+    expect(rows()[0].textContent).toContain('Not printed');
+    el().querySelector<HTMLButtonElement>('[data-test="mark-printed"]')!.click();
+    const postReq = server.expectOne({ method: 'POST', url: '/api/cheques/printed' });
+    expect(postReq.request.body).toEqual({ ids: [1] });
+    const updated = cheque({ id: 1, status: 'printed', printedAt: '2026-01-06T10:00:00.000Z' });
+    postReq.flush([updated]);
+    await settle();
+    server.expectOne((r) => r.url === '/api/cheques').flush({ items: [updated], total: 1 });
+    await settle();
+    expect(rows()[0].textContent).toContain('Printed');
+    expect(rows()[0].textContent).not.toContain('Not printed');
+    expect(rows()[0].querySelector('[data-test="mark-printed"]')).toBeNull();
+    expect(rows()[0].querySelector('[data-test="delete"]')).toBeNull();
+  });
 });

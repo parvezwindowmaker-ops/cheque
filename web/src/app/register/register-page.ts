@@ -78,14 +78,17 @@ const STATUS: Record<Cheque['status'], string> = { not_printed: 'Not printed', p
                 <td>{{ c.crossing === 'ac_payee' ? 'A/c Payee' : 'None' }}</td>
                 <td class="mono">{{ c.chequeNo }}</td>
                 <td>{{ c.purpose }}</td>
-                <td><span class="badge" [class.badge-ok]="c.status === 'printed'" [class.badge-off]="c.status === 'cancelled'">{{ statusText(c) }}</span></td>
+                <td><span class="badge" [class.badge-ok]="effectiveStatus(c) === 'printed'" [class.badge-off]="effectiveStatus(c) === 'cancelled'">{{ statusText(c) }}</span></td>
                 <td><div class="row row-end nowrap">
                   <button class="btn btn-small btn-quiet" type="button" (click)="edit(c)">Edit</button>
-                  @if (c.status !== 'cancelled') {
+                  @if (effectiveStatus(c) === 'not_printed') {
+                    <button class="btn btn-small btn-quiet" type="button" data-test="mark-printed" (click)="markPrinted(c)">Mark printed</button>
+                  }
+                  @if (effectiveStatus(c) !== 'cancelled') {
                     <a class="btn btn-small" [routerLink]="['/print']" [queryParams]="{ id: c.id }">Print</a>
                     <button class="btn btn-small btn-quiet" type="button" (click)="cancel(c)">Cancel</button>
                   }
-                  @if (c.printedAt === null) {
+                  @if (c.printedAt === null && effectiveStatus(c) !== 'printed') {
                     <button class="btn btn-small btn-quiet btn-danger" type="button" data-test="delete" (click)="remove(c)">Delete</button>
                   }
                 </div></td>
@@ -201,8 +204,14 @@ export class RegisterPage implements OnInit {
     return '';
   }
 
+  protected effectiveStatus(c: Cheque): Cheque['status'] {
+    if (c.status === 'cancelled') return 'cancelled';
+    if (c.status === 'printed' || c.printedAt !== null) return 'printed';
+    return 'not_printed';
+  }
+
   protected statusText(c: Cheque): string {
-    return STATUS[c.status];
+    return STATUS[this.effectiveStatus(c)];
   }
 
   protected newCheque(): void {
@@ -231,6 +240,19 @@ export class RegisterPage implements OnInit {
         : '');
     }
     void this.load();
+  }
+
+  protected async markPrinted(c: Cheque): Promise<void> {
+    this.error.set('');
+    try {
+      const [updated] = await this.api.markPrinted([c.id]);
+      if (updated) {
+        this.cheques.update((list) => list.map((item) => (item.id === c.id ? updated : item)));
+      }
+      await this.load();
+    } catch (err) {
+      this.error.set(errorMessage(err, 'The cheque could not be marked as printed.'));
+    }
   }
 
   protected async cancel(c: Cheque): Promise<void> {

@@ -139,6 +139,13 @@ const WARNINGS: Record<PrintWarning, string> = {
           @if (backAllowed()) {
             <button class="btn" type="button" data-test="print-back" [disabled]="!canPrintBackNow()" (click)="printOne('back')">Print back</button>
           }
+          @if (selected(); as cur) {
+            @if (cur.status === 'not_printed' && !asking() && !adjusting()) {
+              <button class="btn" type="button" data-test="mark-printed" [disabled]="busy()" (click)="confirmPrinted([cur.id])">
+                Mark as printed
+              </button>
+            }
+          }
           <button class="btn" type="button" data-test="print-selected" [disabled]="!!batchProblem() || ticked().size === 0 || adjusting()" (click)="printBatch()">
             Print selected ({{ ticked().size }})
           </button>
@@ -308,9 +315,15 @@ export class PrintScreen implements OnInit {
     if (this.selectedId() === null) this.adjusting.set(false);
   }
 
-  /** True while details have been moved on the cheque and not saved. Asked before the user leaves. */
+  /** True while details have been moved on the cheque and not saved, or a print is waiting to be confirmed. */
   hasUnsavedChanges(): boolean {
-    return this.adjuster()?.hasUnsavedChanges() ?? false;
+    return (this.adjuster()?.hasUnsavedChanges() ?? false) || this.asking() !== null;
+  }
+
+  unsavedMessage(): string {
+    return this.asking() !== null
+      ? 'You have not confirmed whether the cheque printed correctly (it is still marked "Not printed"). Leave without marking it printed?'
+      : 'The new positions are not saved. Leave without saving them?';
   }
 
   protected positionsSaved(saved: Layout): void {
@@ -413,7 +426,9 @@ export class PrintScreen implements OnInit {
     const after = nextUnprinted(list.filter((c) => !done.has(c.id) || c.id === ids[ids.length - 1]), ids[ids.length - 1]);
     const next = after ?? list.find((c) => !done.has(c.id) && c.status === 'not_printed') ?? null;
     try {
-      await this.api.markPrinted(ids);
+      const updated = await this.api.markPrinted(ids);
+      const byId = new Map(updated.map((c) => [c.id, c]));
+      this.cheques.update((cur) => cur.map((c) => byId.get(c.id) ?? c));
       this.asking.set(null);
       this.ticked.set(new Set());
       await this.refresh(next?.id ?? ids[ids.length - 1]);

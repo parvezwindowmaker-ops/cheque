@@ -1,6 +1,10 @@
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { Cheque } from '@chequeleaf/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.js';
 import { authHeaders, chequeBody, makeApp, registerAndLogin, type Session } from './helpers.js';
 
 let app: FastifyInstance;
@@ -208,6 +212,46 @@ describe('status', () => {
     await call(a, 'POST', '/api/cheques/printed', { ids: [c.id] });
     await call(a, 'POST', `/api/cheques/${c.id}/cancel`);
     expect((await call(a, 'DELETE', `/api/cheques/${c.id}`)).statusCode).toBe(409);
+  });
+
+  it('marks API responses no-store so the register grid never shows cached Not printed rows', async () => {
+    const res = await call(a, 'GET', '/api/cheques');
+    expect(res.headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('repairs existing database rows where printed_at and status were out of step', async () => {
+    const { app: firstApp, dataDir } = await makeApp();
+    try {
+      const s = await registerAndLogin(firstApp, 'owner');
+      const one: Cheque = (await firstApp.inject({
+        method: 'POST', url: '/api/cheques', headers: authHeaders(s), payload: chequeBody({ partyName: 'Party One' }),
+      })).json().cheque;
+      const two: Cheque = (await firstApp.inject({
+        method: 'POST', url: '/api/cheques', headers: authHeaders(s), payload: chequeBody({ partyName: 'Party Two' }),
+      })).json().cheque;
+      await firstApp.close();
+
+      const db = new DatabaseSync(join(dataDir, 'chequeleaf.db'));
+      db.prepare(`UPDATE cheques SET status = 'not_printed', printed_at = '2026-02-01T10:00:00.000Z' WHERE id = ?`).run(one.id);
+      db.prepare(`UPDATE cheques SET status = 'Printed', printed_at = NULL WHERE id = ?`).run(two.id);
+      db.exec('DELETE FROM schema_version WHERE version > 8');
+      db.close();
+
+      const reopened = await buildApp({
+        config: { port: 0, host: '127.0.0.1', dataDir, webDir: null, clientIpHeader: null, https: false },
+      });
+      try {
+        const printed = (await reopened.inject({ method: 'GET', url: '/api/cheques?status=printed', headers: authHeaders(s) })).json();
+        expect(printed.total).toBe(2);
+        expect(printed.items.every((c: Cheque) => c.status === 'printed' && c.printedAt !== null)).toBe(true);
+        const unprinted = (await reopened.inject({ method: 'GET', url: '/api/cheques?status=not_printed', headers: authHeaders(s) })).json();
+        expect(unprinted.total).toBe(0);
+      } finally {
+        await reopened.close();
+      }
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 });
 

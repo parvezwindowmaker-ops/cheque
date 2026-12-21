@@ -149,10 +149,25 @@ describe('PrintScreen', () => {
   it('changes nothing on No', async () => {
     await open();
     await click(find('print'));
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
     await click(find('no'));
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
     server.expectNone('/api/cheques/printed');
     expect(entry(5)!.getAttribute('aria-current')).toBe('true');
     expect(find('yes')).toBeNull();
+  });
+
+  it('allows marking an already-printed cheque directly without opening the print dialog again', async () => {
+    await open();
+    await click(find('mark-printed'));
+    expect(printed).toHaveLength(0);
+    const req = server.expectOne({ method: 'POST', url: '/api/cheques/printed' });
+    expect(req.request.body).toEqual({ ids: [5] });
+    req.flush([cheque({ id: 5, status: 'printed', printedAt: '2026-11-30T10:00:00.000Z' })]);
+    await settle();
+    answerList(three().slice(1));
+    await settle();
+    expect(entry(7)!.getAttribute('aria-current')).toBe('true');
   });
 
   it('prints ticked cheques in cheque-number order and marks them all', async () => {

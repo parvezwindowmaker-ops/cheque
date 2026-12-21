@@ -42,4 +42,15 @@ describe('PrintService', () => {
     await service.print([]);
     expect(pagesWhilePrinting).toBe(-1);
   });
+
+  it('still finishes and cleans up when the browser fails to fire afterprint', async () => {
+    window.print = () => {
+      pagesWhilePrinting = service.pages().length;
+    };
+    await service.print([page]);
+    expect(pagesWhilePrinting).toBe(1);
+    expect(service.pages()).toEqual([]);
+    expect(document.body.classList.contains('printing-cheque')).toBe(false);
+    expect(document.getElementById('cl-page')).toBeNull();
+  });
 });

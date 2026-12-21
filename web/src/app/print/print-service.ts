@@ -31,8 +31,19 @@ export class PrintService {
     this.appRef.tick(); // the sheet must be on the page before the dialog reads it
 
     return new Promise((resolve) => {
+      let done = false;
+      let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+      const mql = typeof win.matchMedia === 'function' ? win.matchMedia('print') : null;
+      const onMediaChange = (e: MediaQueryListEvent) => {
+        if (!e.matches) finish();
+      };
       const finish = () => {
+        if (done) return;
+        done = true;
+        if (fallbackTimer !== null) clearTimeout(fallbackTimer);
         win.removeEventListener('afterprint', finish);
+        win.removeEventListener('focus', finish);
+        mql?.removeEventListener?.('change', onMediaChange);
         this.doc.body.classList.remove('printing-cheque');
         // The leaf-sized page rule must not stay behind, or a report printed next would come out cheque-sized.
         this.doc.getElementById('cl-page')?.remove();
@@ -40,7 +51,13 @@ export class PrintService {
         resolve();
       };
       win.addEventListener('afterprint', finish);
+      mql?.addEventListener?.('change', onMediaChange);
       win.print();
+      // Some Windows printer drivers / Chromium flows do not fire `afterprint` when the modal print dialog closes.
+      if (!done) {
+        win.addEventListener('focus', finish);
+        fallbackTimer = setTimeout(finish, 300);
+      }
     });
   }
 
